@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { deleteAllFiles } from '@/lib/tenderFiles';
 import type { Client, LibraryItem, Tender } from '@/lib/types';
 
 type Patch = Partial<Tender>;
@@ -131,6 +132,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       clearTimeout(timers.current[id]);
       delete pending.current[id];
+      await deleteAllFiles(id).catch(() => undefined);
       const { error } = await sb.from('tenders').delete().eq('id', id);
       if (error) return toast('Delete failed: ' + error.message);
       setTenders((p) => {

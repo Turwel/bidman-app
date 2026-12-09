@@ -5,6 +5,7 @@ import { bidScore, compliancePct, predictedQuality, questionsPct, tasksPct } fro
 import type { Tender } from '@/lib/types';
 import { fmtDate } from '@/lib/utils';
 import { useTender } from './useTender';
+import { TenderFiles } from './TenderFiles';
 
 type Field = keyof Tender;
 
@@ -44,6 +45,7 @@ export function OverviewTab({ id }: { id: string }) {
         {kpi('Plan tasks done', `${tasksPct(t.tasks)}%`, tasksPct(t.tasks))}
         {kpi('Predicted quality', p != null ? p + '%' : '—')}
       </div>
+      <TenderFiles id={id} />
       <div className="card">
         <h2>Tender details</h2>
         <div className="f2">

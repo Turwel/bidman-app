@@ -14,29 +14,24 @@ export function anthropic() {
   return _client;
 }
 
-/** A PDF sent along with the prompt, as base64. The model reads it directly, tables included. */
-export type PdfInput = { name: string; data: string };
+/** Documents sent before the prompt (PDF by link, or plain text). The model reads them directly, tables included. */
+export type Docs = Anthropic.Messages.DocumentBlockParam[];
 
-export async function complete(prompt: string, model = MODEL_FAST, maxTokens = 2000, pdf?: PdfInput): Promise<string> {
+export async function complete(prompt: string, model = MODEL_FAST, maxTokens = 2000, docs: Docs = []): Promise<string> {
   const res = await anthropic().messages.create({
     model,
     max_tokens: maxTokens,
     messages: [{
       role: 'user',
-      content: pdf
-        ? [
-            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.data }, title: pdf.name },
-            { type: 'text', text: prompt },
-          ]
-        : prompt,
+      content: docs.length ? [...docs, { type: 'text', text: prompt }] : prompt,
     }],
   });
   return res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
 }
 
 /** Asks for JSON and parses the first JSON object in the reply. */
-export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTokens = 4000, pdf?: PdfInput): Promise<T> {
-  const text = await complete(prompt + '\n\nReply with the JSON object only, no other text.', model, maxTokens, pdf);
+export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTokens = 4000, docs: Docs = []): Promise<T> {
+  const text = await complete(prompt + '\n\nReply with the JSON object only, no other text.', model, maxTokens, docs);
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end < start) throw new Error('The AI reply did not contain JSON');
@@ -76,6 +71,13 @@ Return JSON: {"items":[{"requirement":"short clear requirement with any figures"
 Do not invent anything that is not in the text.
 
 TENDER TEXT:
+${text.slice(0, 60000)}`,
+
+  extractDetails: (text: string) =>
+    `Read this UK tender document and pull out the key tender details. Use only what the document says.
+Return JSON: {"title":"tender or contract title","buyer":"contracting authority","value":estimated total contract value in pounds as a number,"deadline":"tender submission deadline as YYYY-MM-DD","deadline_time":"submission time as HH:MM, 24 hour","portal":"e-tendering portal name or link","procedure":"procurement procedure, such as Open, Competitive Flexible or Restricted","weighting":"quality/price split such as 60/40, add social value if separate","contract_length":"initial term and any extension options","facts":["short line for each other key fact a bidder must know: clarification deadline, site visits, lots, TUPE, mobilisation date, insurance levels, framework or call-off rules, minimum turnover"]}
+Use null for any detail the document does not give. Never guess dates, values or splits. ${STYLE}
+
 ${text.slice(0, 60000)}`,
 
   extractQuestions: (text: string) =>

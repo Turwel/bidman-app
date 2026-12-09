@@ -1,6 +1,6 @@
 'use client';
 import { useRef } from 'react';
-import { ACCEPT } from '@/lib/readFiles';
+import { ACCEPT } from '@/lib/tenderFiles';
 import { Icon } from './Icon';
 
 /** A button that opens the file picker for tender documents (PDF, Word, Excel, text). */

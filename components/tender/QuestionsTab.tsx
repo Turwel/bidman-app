@@ -8,6 +8,7 @@ import { MARKER, rid, stripMarkers, words } from '@/lib/utils';
 import { useTender } from './useTender';
 import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
+import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
 import { AnswerHistory } from './AnswerHistory';
 import { saveVersion, type AnswerVersion } from '@/lib/versions';
 
@@ -53,11 +54,14 @@ export function QuestionsTab({ id }: { id: string }) {
   async function extractFiles(files: File[]) {
     setBusyEx(true);
     try {
-      const { extractFromFiles } = await import('@/lib/readFiles');
-      const { results, skipped } = await extractFromFiles<Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>>('/api/ai/extract-questions', 'questions', files);
-      if (results.length) save({ questions: [...q, ...results.map((x) => ({ ...blankQ(), ...x }))] }, 200);
-      if (skipped.length) ws.toast('Not read: ' + skipped.join('; '));
-      else ws.toast(results.length ? `${results.length} questions added` : 'No questions found in those files');
+      const { results, skipped } = await uploadAndRead<Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>>('/api/ai/extract-questions', 'questions', id, files);
+      const { fresh, dupes } = dedupe(results, (x) => x.title, q.map((x) => x.title));
+      if (fresh.length) save({ questions: [...q, ...fresh.map((x) => ({ ...blankQ(), ...x }))] }, 200);
+      ws.toast([
+        fresh.length ? `${fresh.length} questions added` : results.length ? 'No new questions' : 'No questions found',
+        dupes ? `${dupes} already listed, left out` : '',
+        skipped.length ? 'Not read: ' + skipped.join('; ') : '',
+      ].filter(Boolean).join('. '));
     } catch (e) {
       ws.toast('Could not read the files: ' + (e as Error).message);
     }

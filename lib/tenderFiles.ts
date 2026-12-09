@@ -1,0 +1,101 @@
+'use client';
+import { postJSON } from './aiClient';
+import { supabaseBrowser } from './supabase/client';
+
+export const BUCKET = 'tender-files';
+export const MAX_MB = 30;
+export const ACCEPT = '.pdf,.docx,.xlsx,.txt,.csv,.md';
+
+export type TenderFile = { id: string; tender_id: string; name: string; path: string; size: number; mime: string; created_at: string };
+
+const MISSING = 'File storage needs the 0003_tender_files migration. Run it in the Supabase SQL Editor.';
+const friendly = (msg: string) => (/tender_files|does not exist|schema cache|bucket not found/i.test(msg) ? MISSING : msg);
+const ext = (name: string) => name.toLowerCase().split('.').pop() || '';
+const safe = (name: string) => name.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, '_').slice(-120);
+
+export const fmtSize = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+/** Lower case words only, for spotting the same question or requirement twice. */
+export const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+export async function listFiles(tenderId: string): Promise<TenderFile[]> {
+  const { data, error } = await supabaseBrowser().from('tender_files').select('*').eq('tender_id', tenderId).order('created_at', { ascending: false });
+  if (error) throw new Error(friendly(error.message));
+  return (data as TenderFile[]) || [];
+}
+
+/** Uploads straight from the browser to private storage, so large files skip the app server. */
+export async function uploadFiles(tenderId: string, files: File[]): Promise<{ stored: TenderFile[]; skipped: string[] }> {
+  const sb = supabaseBrowser();
+  const stored: TenderFile[] = [];
+  const skipped: string[] = [];
+  for (const f of files) {
+    if (!ACCEPT.split(',').includes('.' + ext(f.name))) { skipped.push(`${f.name}: use PDF, Word (.docx), Excel (.xlsx) or text files`); continue; }
+    if (f.size > MAX_MB * 1024 * 1024) { skipped.push(`${f.name}: larger than ${MAX_MB} MB, split it first`); continue; }
+    const path = `${tenderId}/${Date.now()}-${safe(f.name)}`;
+    const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || undefined, upsert: false });
+    if (up.error) { skipped.push(`${f.name}: ${friendly(up.error.message)}`); continue; }
+    const { data, error } = await sb.from('tender_files').insert({ tender_id: tenderId, name: f.name, path, size: f.size, mime: f.type || '' }).select('*').single();
+    if (error) { await sb.storage.from(BUCKET).remove([path]); skipped.push(`${f.name}: ${friendly(error.message)}`); continue; }
+    stored.push(data as TenderFile);
+  }
+  return { stored, skipped };
+}
+
+export async function deleteFile(f: TenderFile): Promise<void> {
+  const sb = supabaseBrowser();
+  const { error } = await sb.storage.from(BUCKET).remove([f.path]);
+  if (error) throw new Error(friendly(error.message));
+  const r = await sb.from('tender_files').delete().eq('id', f.id);
+  if (r.error) throw new Error(friendly(r.error.message));
+}
+
+/** Removes every stored file of a tender. Called before the tender itself is deleted. */
+export async function deleteAllFiles(tenderId: string): Promise<void> {
+  const sb = supabaseBrowser();
+  const { data } = await sb.from('tender_files').select('path').eq('tender_id', tenderId);
+  const paths = ((data as { path: string }[]) || []).map((x) => x.path);
+  if (paths.length) await sb.storage.from(BUCKET).remove(paths);
+}
+
+/** A download link that works for five minutes. */
+export async function fileLink(f: TenderFile): Promise<string> {
+  const { data, error } = await supabaseBrowser().storage.from(BUCKET).createSignedUrl(f.path, 300, { download: f.name });
+  if (error || !data) throw new Error(friendly(error?.message || 'No link'));
+  return data.signedUrl;
+}
+
+/** Asks an AI route to read each stored file in turn and gathers the arrays found under `key`. */
+export async function readStored<T>(url: string, key: string, files: TenderFile[]): Promise<{ results: T[]; skipped: string[] }> {
+  const results: T[] = [];
+  const skipped: string[] = [];
+  for (const f of files) {
+    try {
+      const r = await postJSON<Record<string, T[]>>(url, { tenderId: f.tender_id, fileId: f.id });
+      results.push(...(r[key] || []));
+    } catch (e) {
+      skipped.push(`${f.name}: ${(e as Error).message}`);
+    }
+  }
+  return { results, skipped };
+}
+
+/** Stores the chosen files, then has the AI read them. */
+export async function uploadAndRead<T>(url: string, key: string, tenderId: string, files: File[]) {
+  const up = await uploadFiles(tenderId, files);
+  const r = await readStored<T>(url, key, up.stored);
+  return { results: r.results, skipped: [...up.skipped, ...r.skipped], stored: up.stored };
+}
+
+/** Drops items already in `existing` or repeated within the list, compared by their words only. */
+export function dedupe<T>(items: T[], key: (x: T) => string, existing: string[]): { fresh: T[]; dupes: number } {
+  const seen = new Set(existing.map(norm));
+  const fresh: T[] = [];
+  for (const x of items) {
+    const k = norm(key(x));
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    fresh.push(x);
+  }
+  return { fresh, dupes: items.length - fresh.length };
+}

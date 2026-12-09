@@ -21,17 +21,6 @@ export function adminRoute(handler: (req: Request) => Promise<Response>) {
   };
 }
 
-/** Reads {text} or {pdf} from an extraction request. For a PDF the prompt points at the attached file. */
-export function sourceFrom(body: { text?: string; pdf?: { name?: string; data?: string } }): { text: string; pdf?: { name: string; data: string } } | null {
-  if (body.pdf?.data) {
-    if (body.pdf.data.length > 4_400_000) throw new Error('That PDF is too large. Split it or paste the text.');
-    const name = String(body.pdf.name || 'tender.pdf').slice(0, 200);
-    return { text: `(The tender document "${name}" is attached above. Read all of it, tables included.)`, pdf: { name, data: body.pdf.data } };
-  }
-  const text = String(body.text || '');
-  return text.trim() ? { text } : null;
-}
-
 export async function loadTender(id: string): Promise<{ tender: Tender; clientName: string }> {
   const sb = supabaseServer();
   const { data, error } = await sb.from('tenders').select('*, clients(name)').eq('id', id).single();

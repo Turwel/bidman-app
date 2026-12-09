@@ -7,6 +7,7 @@ import type { CompStatus, ComplianceItem } from '@/lib/types';
 import { downloadFile, rid, slug } from '@/lib/utils';
 import { useTender } from './useTender';
 import { UploadButton } from '../UploadButton';
+import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
 
 type Extracted = { requirement: string; section: string; type: string; evidence: string; pick: boolean };
 const CYCLE: CompStatus[] = ['todo', 'ok', 'flag', 'na'];
@@ -37,23 +38,31 @@ export function ComplianceTab({ id }: { id: string }) {
   async function extractFiles(files: File[]) {
     setBusy(true);
     try {
-      const { extractFromFiles } = await import('@/lib/readFiles');
-      const { results, skipped } = await extractFromFiles<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', files);
-      setItems(results.map((x) => ({ ...x, pick: true })));
-      if (skipped.length) ws.toast('Not read: ' + skipped.join('; '));
-      else if (!results.length) ws.toast('No requirements found in those files');
+      const { results, skipped } = await uploadAndRead<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', id, files);
+      showFound(results, skipped);
     } catch (e) {
       ws.toast('Could not read the files: ' + (e as Error).message);
     }
     setBusy(false);
   }
 
+  /** Lists new requirements for review, leaving out any already in the matrix. */
+  function showFound(found: Omit<Extracted, 'pick'>[], skipped: string[]) {
+    const { fresh, dupes } = dedupe(found, (x) => x.requirement, c.map((x) => x.req));
+    setItems(fresh.map((x) => ({ ...x, pick: true })));
+    const notes = [
+      dupes ? `${dupes} already in the matrix or repeated, left out` : '',
+      skipped.length ? 'Not read: ' + skipped.join('; ') : '',
+      !found.length && !skipped.length ? 'No requirements found' : '',
+    ].filter(Boolean);
+    if (notes.length) ws.toast(notes.join('. '));
+  }
+
   async function extract() {
     setBusy(true);
     try {
       const r = await postJSON<{ items: Omit<Extracted, 'pick'>[] }>('/api/ai/extract-compliance', { text });
-      setItems(r.items.map((x) => ({ ...x, pick: true })));
-      if (!r.items.length) ws.toast('No requirements found in that text');
+      showFound(r.items, []);
     } catch (e) {
       ws.toast('AI error: ' + (e as Error).message);
     }
@@ -85,7 +94,7 @@ export function ComplianceTab({ id }: { id: string }) {
       <div className="ai mb">
         <h3>Extract requirements with AI</h3>
         <p className="note">Upload the tender pack (PDF, Word or Excel) or paste the PSQ, ITT instructions or specification text. AI lists every pass/fail and mandatory item for you to check.</p>
-        <div className="row" style={{ marginBottom: 8 }}><UploadButton busy={busy} onFiles={extractFiles} /><span className="note">PDFs up to 3 MB each. You can pick several files.</span></div>
+        <div className="row" style={{ marginBottom: 8 }}><UploadButton busy={busy} onFiles={extractFiles} /><span className="note">Up to 30 MB each. Files are kept under Overview.</span></div>
         <textarea rows={5} placeholder="Paste tender text here" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn s" onClick={extract} disabled={busy || !text.trim()}>{busy ? 'Reading the tender…' : 'Extract requirements'}</button>
