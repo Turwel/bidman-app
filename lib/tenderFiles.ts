@@ -50,6 +50,41 @@ export async function deleteFile(f: TenderFile): Promise<void> {
   if (r.error) throw new Error(friendly(r.error.message));
 }
 
+export type LibraryFile = { id: string; name: string; path: string; size: number; mime: string; created_at: string };
+const MISSING_LIB = 'Library documents need the 0004_library_files migration. Run it in the Supabase SQL Editor.';
+
+export async function listLibraryFiles(): Promise<LibraryFile[]> {
+  const { data, error } = await supabaseBrowser().from('library_files').select('*').order('created_at', { ascending: false });
+  if (error) throw new Error(/library_files|schema cache|does not exist/i.test(error.message) ? MISSING_LIB : friendly(error.message));
+  return (data as LibraryFile[]) || [];
+}
+
+/** Uploads company documents for the library, kept under library/ in the private bucket. */
+export async function uploadLibraryFiles(files: File[]): Promise<{ stored: LibraryFile[]; skipped: string[] }> {
+  const sb = supabaseBrowser();
+  const stored: LibraryFile[] = [];
+  const skipped: string[] = [];
+  for (const f of files) {
+    if (!ACCEPT.split(',').includes('.' + ext(f.name))) { skipped.push(`${f.name}: use PDF, Word (.docx), Excel (.xlsx) or text files`); continue; }
+    if (f.size > MAX_MB * 1024 * 1024) { skipped.push(`${f.name}: larger than ${MAX_MB} MB, split it first`); continue; }
+    const path = `library/${Date.now()}-${safe(f.name)}`;
+    const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || undefined, upsert: false });
+    if (up.error) { skipped.push(`${f.name}: ${friendly(up.error.message)}`); continue; }
+    const { data, error } = await sb.from('library_files').insert({ name: f.name, path, size: f.size, mime: f.type || '' }).select('*').single();
+    if (error) { await sb.storage.from(BUCKET).remove([path]); skipped.push(`${f.name}: ${/library_files|schema cache/i.test(error.message) ? MISSING_LIB : error.message}`); continue; }
+    stored.push(data as LibraryFile);
+  }
+  return { stored, skipped };
+}
+
+export async function deleteLibraryFile(f: LibraryFile): Promise<void> {
+  const sb = supabaseBrowser();
+  const { error } = await sb.storage.from(BUCKET).remove([f.path]);
+  if (error) throw new Error(friendly(error.message));
+  const r = await sb.from('library_files').delete().eq('id', f.id);
+  if (r.error) throw new Error(r.error.message);
+}
+
 /** Removes every stored file of a tender. Called before the tender itself is deleted. */
 export async function deleteAllFiles(tenderId: string): Promise<void> {
   const sb = supabaseBrowser();
@@ -59,7 +94,7 @@ export async function deleteAllFiles(tenderId: string): Promise<void> {
 }
 
 /** A download link that works for five minutes. */
-export async function fileLink(f: TenderFile): Promise<string> {
+export async function fileLink(f: { path: string; name: string }): Promise<string> {
   const { data, error } = await supabaseBrowser().storage.from(BUCKET).createSignedUrl(f.path, 300, { download: f.name });
   if (error || !data) throw new Error(friendly(error?.message || 'No link'));
   return data.signedUrl;

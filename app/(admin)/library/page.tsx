@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useWorkspace } from '@/components/Workspace';
+import { LibraryImport } from '@/components/LibraryImport';
 import { LIBRARY_TYPES } from '@/lib/constants';
 import type { LibraryItem, LibraryType } from '@/lib/types';
 import { words } from '@/lib/utils';
@@ -31,6 +32,7 @@ export default function LibraryPage() {
         <div><h1>Bid library</h1><div className="sub">Reusable answers, case studies and policies. Pick them as evidence when drafting.</div></div>
         <button className="btn" onClick={() => open()}>＋ New item</button>
       </div>
+      <LibraryImport />
       {edit && (
         <div className="card mb">
           <div className="f2">
@@ -59,6 +61,7 @@ export default function LibraryPage() {
               <div className="row"><span className="pill ok">{x.type}</span><span className="note right">{words(x.body)} words</span></div>
               <h2 style={{ margin: '10px 0 6px' }}>{x.title}</h2>
               <div className="note">{x.tags}</div>
+              {x.source && <div className="note">From {x.source}</div>}
               <p style={{ margin: '8px 0', color: 'var(--mut)' }}>{String(x.body || '').slice(0, 220)}{(x.body || '').length > 220 ? '…' : ''}</p>
               <div className="row">
                 <button className="btn g s" onClick={() => open(x)}>Edit</button>
@@ -67,7 +70,7 @@ export default function LibraryPage() {
             </div>
           ))}
         </div>
-      ) : <div className="card empty">Nothing here yet. Save strong answers and case studies to reuse them.</div>}
+      ) : <div className="card empty">Nothing here yet. Upload your company documents above, or save strong answers and case studies to reuse them.</div>}
     </>
   );
 }

@@ -53,4 +53,4 @@ export const Q_STATUS: [QStatus, string][] = [
 export const Q_STATUS_NAME: Record<string, string> = Object.fromEntries(Q_STATUS);
 
 export const COMP_TYPES = ['Pass/fail', 'Scored', 'Declaration', 'Information'];
-export const LIBRARY_TYPES: LibraryType[] = ['answer', 'case study', 'policy', 'CV', 'stat'];
+export const LIBRARY_TYPES: LibraryType[] = ['answer', 'case study', 'policy', 'CV', 'stat', 'certificate'];

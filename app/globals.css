@@ -323,3 +323,15 @@ pre.out { white-space: pre-wrap; background: var(--chip); border-radius: 10px; p
 .found h3 { margin: 0 0 8px; font-size: 15px; }
 .found td input[type='checkbox'] { width: 18px; height: 18px; }
 .facts { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--mut); }
+
+/* Library import */
+.import .busy { display: flex; align-items: center; gap: 6px; color: var(--acc); font-weight: 600; }
+.proposed > ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.proposed li { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); }
+.proposed li.on { border-color: var(--acc); }
+.proposed li input[type='checkbox'] { width: 18px; height: 18px; flex: none; }
+.proposed .ptitle { flex: 1; font-weight: 700; padding: 6px 8px; }
+.proposed select { width: auto; max-width: 150px; padding: 6px 8px; }
+.proposed .pmeta { gap: 8px; }
+.proposed .pprev { margin: 0; color: var(--mut); font-size: 13px; }
+.proposed label { font-size: 12px; }

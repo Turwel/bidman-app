@@ -80,6 +80,20 @@ Use null for any detail the document does not give. Never guess dates, values or
 
 ${text.slice(0, 60000)}`,
 
+  splitLibrary: (text: string, existing: string[]) =>
+    `You are building a UK bid consultant's evidence library from a company document (such as a company profile, policy, past bid, CV, certificate or case study).
+Split the document into separate reusable library items, one per distinct topic a tender question might ask about: for example company overview, quality management, health and safety, environmental management, social value, each case study or contract example, each CV, each certificate or accreditation, insurance cover, key statistics.
+For each item:
+- "title": short and specific, such as "ISO 9001 certificate" or "Case study: Leeds parks contract 2023"
+- "type": one of "answer" (a reusable narrative answer), "case study" (one named contract or project), "policy", "CV" (one person), "stat" (figures such as turnover, staff numbers, KPIs), "certificate" (accreditation, insurance or registration with any number, issuer and expiry date)
+- "tags": 3 to 6 comma separated topic words a bid writer would search for
+- "body": the document's own content for that topic, kept faithful. Tidy formatting and remove repetition, but keep every fact, figure, name and date exactly as written. Never add, guess or improve facts. Under 600 words.
+Skip contents pages, cover pages, headers, footers and anything with no reusable content. At most 30 items.
+${existing.length ? `The library already has items with these titles. Skip content that only repeats them:\n${existing.slice(0, 150).join('\n')}\n` : ''}${STYLE}
+Return JSON: {"items":[{"title":"","type":"","tags":"","body":""}]}
+
+${text.slice(0, 60000)}`,
+
   extractQuestions: (text: string) =>
     `Extract the quality questions from this UK tender text.
 Return JSON: {"questions":[{"title":"question number and short title","weight":number or null,"limit":word limit number or null,"criteria":"what the evaluator looks for, from the text"}]}

@@ -146,7 +146,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const saveLibrary = useCallback(
     async (item: Partial<LibraryItem> & { id?: string }) => {
-      const { id, updated_at: _u, ...body } = item;
+      const { id, updated_at: _u, source, ...rest } = item;
+      const body = source ? { ...rest, source } : rest;
       const q = id ? sb.from('library_items').update(body).eq('id', id) : sb.from('library_items').insert(body);
       const { data, error } = await q.select('*').single();
       if (error || !data) return toast('Library save failed: ' + (error?.message || 'error'));

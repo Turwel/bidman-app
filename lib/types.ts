@@ -81,7 +81,7 @@ export interface Client {
   created_at: string;
 }
 
-export type LibraryType = 'answer' | 'case study' | 'policy' | 'CV' | 'stat';
+export type LibraryType = 'answer' | 'case study' | 'policy' | 'CV' | 'stat' | 'certificate';
 
 export interface LibraryItem {
   id: string;
@@ -89,6 +89,8 @@ export interface LibraryItem {
   type: LibraryType;
   tags: string;
   body: string;
+  /** Name of the document the item was split from, if any. */
+  source?: string;
   updated_at: string;
 }
 

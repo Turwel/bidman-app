@@ -30,9 +30,11 @@ async function excelText(buf: Buffer) {
  * Word, Excel and text files are read here and sent as plain text.
  * Runs as the signed-in admin, so row level security still applies.
  */
-export async function fileDoc(tenderId: string, fileId: string): Promise<{ doc: Doc; name: string }> {
+export async function fileDoc(ref: { tenderId: string; fileId: string } | { libraryFileId: string }): Promise<{ doc: Doc; name: string }> {
   const sb = supabaseServer();
-  const { data: f, error } = await sb.from('tender_files').select('name, path').eq('id', fileId).eq('tender_id', tenderId).single();
+  const { data: f, error } = 'libraryFileId' in ref
+    ? await sb.from('library_files').select('name, path').eq('id', ref.libraryFileId).single()
+    : await sb.from('tender_files').select('name, path').eq('id', ref.fileId).eq('tender_id', ref.tenderId).single();
   if (error || !f) throw new Error('File not found');
   const name = String(f.name);
   const e = ext(name);
@@ -53,10 +55,10 @@ export async function fileDoc(tenderId: string, fileId: string): Promise<{ doc: 
   return { name, doc: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: text.slice(0, 400000) }, title: name } };
 }
 
-/** Reads {text} or {tenderId, fileId} from an extraction request. */
-export async function sourceFrom(body: { text?: string; tenderId?: string; fileId?: string }): Promise<Source | null> {
-  if (body.tenderId && body.fileId) {
-    const { doc, name } = await fileDoc(String(body.tenderId), String(body.fileId));
+/** Reads {text}, {tenderId, fileId} or {libraryFileId} from an extraction request. */
+export async function sourceFrom(body: { text?: string; tenderId?: string; fileId?: string; libraryFileId?: string }): Promise<Source | null> {
+  if (body.libraryFileId || (body.tenderId && body.fileId)) {
+    const { doc, name } = await fileDoc(body.libraryFileId ? { libraryFileId: String(body.libraryFileId) } : { tenderId: String(body.tenderId), fileId: String(body.fileId) });
     return { text: `(The tender document "${name}" is attached above. Read all of it, tables included.)`, docs: [doc], name };
   }
   const text = String(body.text || '');

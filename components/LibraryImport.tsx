@@ -1,0 +1,157 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { useWorkspace } from './Workspace';
+import { postJSON } from '@/lib/aiClient';
+import { LIBRARY_TYPES } from '@/lib/constants';
+import type { LibraryType } from '@/lib/types';
+import { deleteLibraryFile, fileLink, fmtSize, listLibraryFiles, norm, uploadLibraryFiles, type LibraryFile } from '@/lib/tenderFiles';
+import { fmtDate, words } from '@/lib/utils';
+import { Icon } from './Icon';
+import { UploadButton } from './UploadButton';
+
+type Proposed = { title: string; type: LibraryType; tags: string; body: string; source: string; pick: boolean; dupe: boolean; open: boolean };
+
+/** Upload company documents, let AI split them into library items, then review and add the ones you want. */
+export function LibraryImport() {
+  const { library, saveLibrary, toast } = useWorkspace();
+  const [files, setFiles] = useState<LibraryFile[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const [items, setItems] = useState<Proposed[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [confirmDel, setConfirmDel] = useState('');
+
+  const load = useCallback(() => {
+    listLibraryFiles().then((f) => { setFiles(f); setError(''); }).catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  /** Asks the AI to split each file in turn, so one slow file does not hold up the others. */
+  async function split(list: LibraryFile[]) {
+    const titles = new Set(Object.values(library).map((x) => norm(x.title)));
+    const skipped: string[] = [];
+    let found = 0;
+    for (const f of list) {
+      setBusy(`Splitting ${f.name}…`);
+      try {
+        const r = await postJSON<{ items: Omit<Proposed, 'pick' | 'dupe' | 'open' | 'source'>[] }>('/api/ai/split-library', { libraryFileId: f.id });
+        found += r.items.length;
+        setItems((prev) => {
+          const seen = new Set([...titles, ...prev.map((x) => norm(x.title))]);
+          const add = r.items.map((x) => {
+            const dupe = seen.has(norm(x.title));
+            seen.add(norm(x.title));
+            return { ...x, source: f.name, pick: !dupe, dupe, open: false };
+          });
+          return [...prev, ...add];
+        });
+      } catch (e) {
+        skipped.push(`${f.name}: ${(e as Error).message}`);
+      }
+    }
+    setBusy('');
+    if (skipped.length) toast('Not read: ' + skipped.join('; '));
+    else if (!found) toast('No reusable content found');
+  }
+
+  async function upload(list: File[]) {
+    setBusy('Uploading…');
+    const { stored, skipped } = await uploadLibraryFiles(list);
+    if (skipped.length) toast('Not uploaded: ' + skipped.join('; '));
+    load();
+    if (stored.length) await split(stored);
+    else setBusy('');
+  }
+
+  async function addPicked() {
+    const chosen = items.filter((x) => x.pick);
+    if (!chosen.length) return toast('Nothing selected');
+    setSaving(true);
+    for (const x of chosen) await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, body: x.body, source: x.source });
+    setItems(items.filter((x) => !x.pick));
+    setSaving(false);
+    toast(`${chosen.length} item${chosen.length === 1 ? '' : 's'} added to the library`);
+  }
+
+  async function remove(f: LibraryFile) {
+    if (confirmDel !== f.id) return setConfirmDel(f.id);
+    setConfirmDel('');
+    try { await deleteLibraryFile(f); load(); } catch (e) { toast((e as Error).message); }
+  }
+
+  const upd = (i: number, patch: Partial<Proposed>) => setItems(items.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const picked = items.filter((x) => x.pick).length;
+
+  return (
+    <div className="card mb import">
+      <div className="row">
+        <div>
+          <h2 style={{ margin: 0 }}>Import from documents</h2>
+          <p className="note" style={{ margin: '4px 0 0' }}>Upload a company profile, policies, past bids, CVs or certificates. AI splits each one into library items for you to check before anything is saved. Up to 30 MB per file.</p>
+        </div>
+        <span className="right" />
+        <UploadButton label="Upload documents" busy={!!busy} onFiles={upload} />
+      </div>
+      {busy && <p className="note busy"><Icon name="spark" size={14} />{busy} Long documents can take a minute or two.</p>}
+      {error && <p className="err" style={{ fontSize: 13 }}>{error}</p>}
+
+      {items.length > 0 && (
+        <div className="proposed mt">
+          <div className="row">
+            <h3 style={{ margin: 0 }}>{items.length} suggested items</h3>
+            <button className="linkbtn" onClick={() => setItems(items.map((x) => ({ ...x, pick: true })))}>Select all</button>
+            <button className="linkbtn" onClick={() => setItems(items.map((x) => ({ ...x, pick: false })))}>Select none</button>
+            <span className="right" />
+            <button className="btn g s" onClick={() => setItems([])}>Discard all</button>
+            <button className="btn s" onClick={addPicked} disabled={saving || !picked}>{saving ? 'Adding…' : `Add ${picked} to library`}</button>
+          </div>
+          <ul>
+            {items.map((x, i) => (
+              <li key={i} className={x.pick ? 'on' : ''}>
+                <div className="row">
+                  <input type="checkbox" aria-label={`Add ${x.title}`} checked={x.pick} onChange={(e) => upd(i, { pick: e.target.checked })} />
+                  <input className="ptitle" value={x.title} onChange={(e) => upd(i, { title: e.target.value })} aria-label="Title" />
+                  <select value={x.type} onChange={(e) => upd(i, { type: e.target.value as LibraryType })} aria-label="Type">
+                    {LIBRARY_TYPES.map((o) => <option key={o}>{o}</option>)}
+                  </select>
+                </div>
+                <div className="row pmeta">
+                  {x.dupe && <span className="pill w">Similar title already in the library</span>}
+                  <span className="note">{words(x.body)} words · from {x.source}</span>
+                  <button className="linkbtn right" onClick={() => upd(i, { open: !x.open })}>{x.open ? 'Hide text' : 'Check and edit text'}</button>
+                </div>
+                {x.open ? (
+                  <>
+                    <label>Tags<input value={x.tags} onChange={(e) => upd(i, { tags: e.target.value })} /></label>
+                    <textarea rows={8} value={x.body} onChange={(e) => upd(i, { body: e.target.value })} aria-label="Text" />
+                  </>
+                ) : (
+                  <p className="pprev">{x.body.slice(0, 200)}{x.body.length > 200 ? '…' : ''}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {files && files.length > 0 && (
+        <details className="mt">
+          <summary className="note" style={{ cursor: 'pointer' }}>Source documents ({files.length})</summary>
+          <ul className="files">
+            {files.map((f) => (
+              <li key={f.id}>
+                <Icon name="file" size={16} />
+                <button className="linkbtn fname" title="Download" onClick={async () => { try { window.open(await fileLink(f), '_blank', 'noopener'); } catch (e) { toast((e as Error).message); } }}>{f.name}</button>
+                <span className="note">{fmtSize(f.size)} · {fmtDate(f.created_at)}</span>
+                <button className="btn g s" onClick={() => split([f])} disabled={!!busy}>Split again</button>
+                <button className="iconbtn" title={confirmDel === f.id ? 'Click again to delete' : 'Delete file'} aria-label={`Delete ${f.name}`} onClick={() => remove(f)}>
+                  <Icon name="trash" size={15} className={confirmDel === f.id ? 'risk' : ''} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
