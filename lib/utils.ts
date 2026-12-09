@@ -10,6 +10,10 @@ export const fmtDate = (d?: string | Date | null) =>
 
 export const money = (v?: number | null) => (v ? '£' + Number(v).toLocaleString('en-GB') : '—');
 
+/** Source markers such as [E1] that AI drafts add after sentences that use library evidence. */
+export const MARKER = /\s?\[E(\d{1,2})\]/g;
+export const stripMarkers = (s?: string | null) => String(s || '').replace(MARKER, '');
+
 export const words = (s?: string | null) => (String(s || '').trim().match(/\S+/g) || []).length;
 
 export const isLive = (stage: string) => ['new', 'qualify', 'bid'].includes(stage);

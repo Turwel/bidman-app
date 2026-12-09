@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { CRITERIA } from './constants';
 import { bidScore } from './metrics';
 import type { LibraryItem, Question, Tender } from './types';
-import { words } from './utils';
+import { stripMarkers, words } from './utils';
 
 export const MODEL_DRAFT = process.env.ANTHROPIC_MODEL_DRAFT || 'claude-sonnet-5-5';
 export const MODEL_FAST = process.env.ANTHROPIC_MODEL_FAST || 'claude-haiku-4-5-20251001';
@@ -14,18 +14,29 @@ export function anthropic() {
   return _client;
 }
 
-export async function complete(prompt: string, model = MODEL_FAST, maxTokens = 2000): Promise<string> {
+/** A PDF sent along with the prompt, as base64. The model reads it directly, tables included. */
+export type PdfInput = { name: string; data: string };
+
+export async function complete(prompt: string, model = MODEL_FAST, maxTokens = 2000, pdf?: PdfInput): Promise<string> {
   const res = await anthropic().messages.create({
     model,
     max_tokens: maxTokens,
-    messages: [{ role: 'user', content: prompt }],
+    messages: [{
+      role: 'user',
+      content: pdf
+        ? [
+            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.data }, title: pdf.name },
+            { type: 'text', text: prompt },
+          ]
+        : prompt,
+    }],
   });
   return res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
 }
 
 /** Asks for JSON and parses the first JSON object in the reply. */
-export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTokens = 4000): Promise<T> {
-  const text = await complete(prompt + '\n\nReply with the JSON object only, no other text.', model, maxTokens);
+export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTokens = 4000, pdf?: PdfInput): Promise<T> {
+  const text = await complete(prompt + '\n\nReply with the JSON object only, no other text.', model, maxTokens, pdf);
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end < start) throw new Error('The AI reply did not contain JSON');
@@ -75,10 +86,10 @@ Do not invent weights or limits that are not in the text.
 ${text.slice(0, 60000)}`,
 
   draft: (t: Tender, clientName: string, q: Question, evidence: LibraryItem[]) => {
-    const ev = evidence.map((x) => `[${x.type}] ${x.title}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
+    const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
     const lim = Number(q.limit) || 0;
     return `You are an expert UK bid writer. Write the answer to this tender quality question for the bidding company. ${STYLE}
-Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; ${lim ? `stay under ${Math.round(lim * 0.95)} words` : 'keep it concise'}. Output only the answer text.
+Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; after any sentence that relies on an evidence item, add that item's marker exactly as given, such as [E1], so the writer can check the source (markers do not count towards the word limit, and placeholders must never look like markers); ${lim ? `stay under ${Math.round(lim * 0.95)} words` : 'keep it concise'}. Output only the answer text.
 
 ${tenderContext(t, clientName)}
 
@@ -91,14 +102,25 @@ EVIDENCE FROM LIBRARY:
 ${ev || 'none selected'}`;
   },
 
+  matchLibrary: (q: Question, items: LibraryItem[]) =>
+    `You help a UK bid writer pick evidence. Rank the library items by how useful each would be as evidence for answering this tender question. Only include items that genuinely help; it is fine to return none.
+Return JSON: {"matches":[{"n":item number,"score":0 to 100,"reason":"under 15 words, British English, no em dashes"}]} with at most 5 matches, best first.
+
+QUESTION: ${q.title}
+SCORING CRITERIA: ${q.criteria || 'not given'}
+WIN THEMES: ${q.themes || 'none given'}
+
+LIBRARY ITEMS:
+${items.map((x, i) => `${i + 1}. [${x.type}] ${x.title}${x.tags ? ' (tags: ' + x.tags + ')' : ''}: ${String(x.body).replace(/\s+/g, ' ').slice(0, 500)}`).join('\n')}`,
+
   review: (q: Question) =>
     `Act as a strict UK public sector tender evaluator. Score this answer 0 to 10 against the question and criteria, where 10 is excellent with full evidence, 7 good, 5 adequate, 3 weak. ${STYLE}
 Return JSON: {"score":number,"strengths":["max 3 short points"],"gaps":["max 3 short, specific fixes"]}
 
 QUESTION: ${q.title}
 CRITERIA: ${q.criteria || 'not given'}
-WORD LIMIT: ${q.limit || 'none'} (answer has ${words(q.answer)} words)
+WORD LIMIT: ${q.limit || 'none'} (answer has ${words(stripMarkers(q.answer))} words)
 
 ANSWER:
-${String(q.answer).slice(0, 20000)}`,
+${stripMarkers(q.answer).slice(0, 20000)}`,
 };

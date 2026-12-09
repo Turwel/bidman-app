@@ -1,12 +1,15 @@
-import { adminRoute, fail, json } from '@/lib/api';
+import { adminRoute, fail, json, sourceFrom } from '@/lib/api';
 import { completeJSON, MODEL_FAST, prompts } from '@/lib/ai';
 
 type Q = { title?: string; weight?: number | null; limit?: number | null; criteria?: string };
 
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
 export const POST = adminRoute(async (req) => {
-  const { text } = await req.json();
-  if (!text || !String(text).trim()) return fail('Paste the questions first');
-  const r = await completeJSON<{ questions?: Q[] }>(prompts.extractQuestions(String(text)), MODEL_FAST, 4000);
+  const src = sourceFrom(await req.json());
+  if (!src) return fail('Paste the questions or upload a file first');
+  const r = await completeJSON<{ questions?: Q[] }>(prompts.extractQuestions(src.text), MODEL_FAST, 6000, src.pdf);
   const questions = (r.questions || [])
     .filter((x) => x && x.title)
     .map((x) => ({

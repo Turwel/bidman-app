@@ -6,6 +6,7 @@ import { postJSON } from '@/lib/aiClient';
 import type { CompStatus, ComplianceItem } from '@/lib/types';
 import { downloadFile, rid, slug } from '@/lib/utils';
 import { useTender } from './useTender';
+import { UploadButton } from '../UploadButton';
 
 type Extracted = { requirement: string; section: string; type: string; evidence: string; pick: boolean };
 const CYCLE: CompStatus[] = ['todo', 'ok', 'flag', 'na'];
@@ -31,6 +32,20 @@ export function ComplianceTab({ id }: { id: string }) {
     const rows = [['Status', 'Requirement', 'Section', 'Type', 'Owner', 'Evidence'], ...c.map((x) => [x.status || 'todo', x.req, x.section, x.type, x.owner, x.evidence])];
     const csv = rows.map((r) => r.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     downloadFile(slug(t!.title) + '_compliance.csv', csv, 'text/csv');
+  }
+
+  async function extractFiles(files: File[]) {
+    setBusy(true);
+    try {
+      const { extractFromFiles } = await import('@/lib/readFiles');
+      const { results, skipped } = await extractFromFiles<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', files);
+      setItems(results.map((x) => ({ ...x, pick: true })));
+      if (skipped.length) ws.toast('Not read: ' + skipped.join('; '));
+      else if (!results.length) ws.toast('No requirements found in those files');
+    } catch (e) {
+      ws.toast('Could not read the files: ' + (e as Error).message);
+    }
+    setBusy(false);
   }
 
   async function extract() {
@@ -69,7 +84,8 @@ export function ComplianceTab({ id }: { id: string }) {
 
       <div className="ai mb">
         <h3>Extract requirements with AI</h3>
-        <p className="note">Paste the PSQ, ITT instructions or specification text. AI lists every pass/fail and mandatory item for you to check.</p>
+        <p className="note">Upload the tender pack (PDF, Word or Excel) or paste the PSQ, ITT instructions or specification text. AI lists every pass/fail and mandatory item for you to check.</p>
+        <div className="row" style={{ marginBottom: 8 }}><UploadButton busy={busy} onFiles={extractFiles} /><span className="note">PDFs up to 3 MB each. You can pick several files.</span></div>
         <textarea rows={5} placeholder="Paste tender text here" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn s" onClick={extract} disabled={busy || !text.trim()}>{busy ? 'Reading the tender…' : 'Extract requirements'}</button>

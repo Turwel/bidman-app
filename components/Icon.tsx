@@ -17,6 +17,10 @@ const PATHS = {
   trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>,
   lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   list: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
+  download: <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />,
+  upload: <path d="M12 21V9M7 14l5-5 5 5M4 3h16" />,
+  history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>,
+  file: <><path d="M14 3H6v18h12V7z" /><path d="M14 3v4h4" /></>,
   logout: <><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></>,
 };
 

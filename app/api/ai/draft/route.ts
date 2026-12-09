@@ -15,7 +15,9 @@ export const POST = adminRoute(async (req) => {
   let evidence: LibraryItem[] = [];
   if (question.evidence?.length) {
     const { data } = await supabaseServer().from('library_items').select('*').in('id', question.evidence);
-    evidence = (data as LibraryItem[]) || [];
+    const byId = new Map(((data as LibraryItem[]) || []).map((x) => [x.id, x]));
+    // Keep the order the writer chose, so [E1], [E2] match the list on the page.
+    evidence = question.evidence.map((id) => byId.get(id)).filter((x): x is LibraryItem => !!x);
   }
 
   const stream = await anthropic().messages.create({
