@@ -2,11 +2,15 @@
 import { useState } from 'react';
 import { Q_STATUS, Q_STATUS_NAME } from '@/lib/constants';
 import { postJSON, postStream } from '@/lib/aiClient';
+import { questionsPct } from '@/lib/metrics';
 import type { Question } from '@/lib/types';
 import { rid, words } from '@/lib/utils';
 import { useTender } from './useTender';
+import { Icon } from '../Icon';
 
 const blankQ = (): Question => ({ id: rid(), title: '', weight: '', limit: '', status: 'notstarted', criteria: '', themes: '', facts: '', evidence: [], answer: '', review: {} });
+
+const placeholders = (s?: string) => (String(s || '').match(/\[[^\]\n]{1,60}\]/g) || []).length;
 
 export function QuestionsTab({ id }: { id: string }) {
   const { t, save, setItem, removeItem, ws } = useTender(id);
@@ -65,81 +69,101 @@ export function QuestionsTab({ id }: { id: string }) {
     ws.toast('Saved to library');
   }
 
+  const ready = q.filter((x) => x.status === 'review' || x.status === 'final').length;
+
   const list = (
-    <div>
+    <aside className="card qlist">
+      <div className="row"><b>{q.length} {q.length === 1 ? 'question' : 'questions'}</b><span className="note right">{ready} ready</span></div>
+      <div className="bar"><i style={{ width: `${questionsPct(q)}%` }} /></div>
       <div className="ql">
         {q.map((x, i) => (
           <button key={x.id || i} className={`qi ${i === si ? 'on' : ''}`} onClick={() => pick(i)}>
-            <div className="t">{x.title || 'Untitled question'}</div>
-            <div className="m">
-              <span>{x.weight || '?'}% · {words(x.answer)}/{x.limit || '∞'} words</span>
-              <span className={`pill ${x.status === 'final' ? 'ok' : x.status === 'review' ? 'w' : ''}`}>{Q_STATUS_NAME[x.status] || 'Not started'}</span>
-            </div>
+            <span className={`dot ${x.status}`} aria-hidden="true" />
+            <span className="qt">
+              <span className="t">{x.title || 'Untitled question'}</span>
+              <span className="m">{x.weight || '?'}% · {Q_STATUS_NAME[x.status] || 'Not started'}</span>
+            </span>
           </button>
         ))}
-        <button className="btn g s" onClick={() => { save({ questions: [...q, blankQ()] }, 200); setSel(q.length); }}>＋ Add question</button>
       </div>
-      <div className="ai" style={{ marginTop: 14 }}>
-        <h3>Extract questions with AI</h3>
-        <textarea rows={4} placeholder="Paste the quality questions / evaluation criteria" value={exText} onChange={(e) => setExText(e.target.value)} />
+      <button className="btn g s" onClick={() => { save({ questions: [...q, blankQ()] }, 200); setSel(q.length); }}><Icon name="plus" size={14} />Add question</button>
+      <details className="ai" open={!q.length}>
+        <summary><Icon name="spark" size={15} />Extract questions with AI</summary>
+        <textarea rows={4} placeholder="Paste the quality questions or evaluation criteria" value={exText} onChange={(e) => setExText(e.target.value)} />
         <button className="btn s" style={{ marginTop: 8 }} onClick={extract} disabled={busyEx || !exText.trim()}>{busyEx ? 'Reading…' : 'Extract questions'}</button>
-      </div>
-    </div>
+      </details>
+    </aside>
   );
 
-  if (!cur) return <div className="split">{list}<div className="card empty">Add the quality questions to start writing.</div></div>;
+  if (!cur) return <div className="qwork">{list}<div className="card empty qedit">Add the quality questions to start writing.</div></div>;
 
   const w = words(cur.answer);
   const limit = Number(cur.limit) || 0;
+  const over = limit > 0 && w > limit;
+  const ph = placeholders(cur.answer);
   const set = (k: keyof Question, v: unknown, d?: number) => setItem('questions', si, k, v, d);
 
   return (
-    <div className="split">
+    <div className="qwork">
       {list}
-      <div className="card">
-        <div className="f2">
-          <div style={{ gridColumn: '1/-1' }}><label>Question</label><input value={cur.title} onChange={(e) => set('title', e.target.value)} /></div>
-          <div><label>Weighting (%)</label><input type="number" value={cur.weight} onChange={(e) => set('weight', e.target.value === '' ? '' : Number(e.target.value))} /></div>
-          <div><label>Word limit</label><input type="number" value={cur.limit} onChange={(e) => set('limit', e.target.value === '' ? '' : Number(e.target.value))} /></div>
-          <div>
-            <label>Status</label>
-            <select value={cur.status} onChange={(e) => set('status', e.target.value, 300)}>{Q_STATUS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+
+      <section className="card qedit">
+        <div className="qhead">
+          <div className="qmeta">
+            <label>Weighting %<input type="number" value={cur.weight} onChange={(e) => set('weight', e.target.value === '' ? '' : Number(e.target.value))} /></label>
+            <label>Word limit<input type="number" value={cur.limit} onChange={(e) => set('limit', e.target.value === '' ? '' : Number(e.target.value))} /></label>
+            <label>Status
+              <select value={cur.status} onChange={(e) => set('status', e.target.value, 300)}>{Q_STATUS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+            </label>
           </div>
+          <label className="sr" htmlFor="qtitle">Question</label>
+          <textarea id="qtitle" className="qtitle" rows={2} placeholder="Type or paste the question" value={cur.title} onChange={(e) => set('title', e.target.value)} />
         </div>
-        <div className="mt"><label>Scoring criteria and guidance from the buyer</label><textarea rows={3} value={cur.criteria} onChange={(e) => set('criteria', e.target.value)} /></div>
-        <div className="f2 mt">
-          <div><label>Win themes (comma separated)</label><input value={cur.themes} placeholder="Local depot, proven KPIs, zero-emission fleet" onChange={(e) => set('themes', e.target.value)} /></div>
-          <div><label>Facts and notes for this answer</label><input value={cur.facts} placeholder="Team size, response times, contract examples…" onChange={(e) => set('facts', e.target.value)} /></div>
+        <div className="qtools">
+          <button className="btn s" onClick={draft} disabled={drafting}><Icon name="spark" size={15} />{drafting ? 'Drafting…' : 'Draft with AI'}</button>
+          {confirmOverwrite && <span className="note">Click again to replace the current answer</span>}
+          <button className="btn g s" onClick={copy}><Icon name="copy" size={15} />Copy</button>
+          <button className="btn g s" onClick={toLibrary}><Icon name="save" size={15} />Save to library</button>
+          <button className="x right" title="Remove question" aria-label="Remove question" onClick={() => { if (!confirmDel) return setConfirmDel(true); setConfirmDel(false); removeItem('questions', si); setSel(Math.max(0, si - 1)); }}>
+            {confirmDel ? 'Delete?' : <Icon name="trash" size={17} />}
+          </button>
         </div>
-        <div className="mt">
-          <label>Evidence from the library</label>
+        <label className="sr" htmlFor="qanswer">Answer</label>
+        <textarea id="qanswer" className="qanswer" value={cur.answer} placeholder="Write the answer here, or draft it with AI from the criteria, themes and evidence." onChange={(e) => set('answer', e.target.value)} readOnly={drafting} />
+        <div className="qfoot">
+          <b className={over ? 'risk' : ''}>{w} / {limit || '∞'} words</b>
+          <div className="bar grow"><i style={{ width: `${limit ? Math.min(100, (w / limit) * 100) : 0}%`, background: over ? 'var(--risk)' : undefined }} /></div>
+          {ph > 0 && <span className="warn">{ph} {ph === 1 ? 'placeholder' : 'placeholders'} to fill</span>}
+        </div>
+      </section>
+
+      <aside className="qside">
+        <section className="card">
+          <h3>Buyer&apos;s criteria</h3>
+          <textarea rows={4} aria-label="Scoring criteria and guidance from the buyer" placeholder="Scoring criteria and guidance from the buyer" value={cur.criteria} onChange={(e) => set('criteria', e.target.value)} />
+        </section>
+        <section className="card">
+          <h3>Win themes and facts</h3>
+          <label htmlFor="qthemes">Win themes (comma separated)</label>
+          <input id="qthemes" value={cur.themes} placeholder="Local depot, proven KPIs, zero-emission fleet" onChange={(e) => set('themes', e.target.value)} />
+          <label htmlFor="qfacts" className="mt">Facts and notes for this answer</label>
+          <textarea id="qfacts" rows={3} value={cur.facts} placeholder="Team size, response times, contract examples…" onChange={(e) => set('facts', e.target.value)} />
+        </section>
+        <section className="card">
+          <h3>Evidence from the library</h3>
           <div className="chips">
             {lib.length ? lib.map((x) => {
               const on = (cur.evidence || []).includes(x.id);
               return (
-                <button key={x.id} className={`chipb ${on ? 'on' : ''}`} onClick={() => set('evidence', on ? cur.evidence.filter((e) => e !== x.id) : [...(cur.evidence || []), x.id], 300)}>{x.title}</button>
+                <button key={x.id} className={`chipb ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => set('evidence', on ? cur.evidence.filter((e) => e !== x.id) : [...(cur.evidence || []), x.id], 300)}>
+                  {on && <Icon name="check" size={13} />}{x.title}
+                </button>
               );
             }) : <span className="note">Your library is empty. Add case studies in the Bid library.</span>}
           </div>
-        </div>
-        <div className="mt">
-          <div className="row" style={{ marginBottom: 4 }}>
-            <label style={{ margin: 0 }}>Answer</label>
-            <span className={`wc right ${limit && w > limit ? 'over' : ''}`}>{w} / {limit || '∞'} words</span>
-          </div>
-          <textarea rows={16} value={cur.answer} onChange={(e) => set('answer', e.target.value)} readOnly={drafting} />
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn" onClick={draft} disabled={drafting}>{drafting ? 'Drafting…' : 'Draft with AI'}</button>
-          {confirmOverwrite && <span className="note">Click again to replace the current answer</span>}
-          <button className="btn g" onClick={copy}>Copy answer</button>
-          <button className="btn g" onClick={toLibrary}>Save to library</button>
-          <button className="x right" title="Remove question" aria-label="Remove question" onClick={() => { if (!confirmDel) return setConfirmDel(true); setConfirmDel(false); removeItem('questions', si); setSel(Math.max(0, si - 1)); }}>
-            {confirmDel ? 'Delete?' : '🗑'}
-          </button>
-        </div>
+        </section>
         <p className="note">AI drafts follow the criteria, win themes, facts and chosen evidence. It writes [placeholders] where a fact is missing: replace every one before you submit.</p>
-      </div>
+      </aside>
     </div>
   );
 }

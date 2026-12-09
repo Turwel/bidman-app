@@ -5,7 +5,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 export function SignOut() {
   const router = useRouter();
   return (
-    <button onClick={async () => { await supabaseBrowser().auth.signOut(); router.replace('/login'); router.refresh(); }}>
+    <button className="signout" onClick={async () => { await supabaseBrowser().auth.signOut(); router.replace('/login'); router.refresh(); }}>
       Sign out
     </button>
   );

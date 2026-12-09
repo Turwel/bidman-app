@@ -17,13 +17,10 @@ export default async function PortalLayout({ children }: { children: React.React
     <>
       <header className="portal-top">
         <img src="/logo.png" alt="BIDMAN" />
-        <div>
-          <b>Client portal</b>
-          <div style={{ fontSize: 13, color: '#9aa7ba' }}>{company || me.email}</div>
-        </div>
+        <span className="portal-who">Client portal · {company || me.email}</span>
         <div className="right"><SignOut /></div>
       </header>
-      <main style={{ margin: '0 auto' }}>{children}</main>
+      <main className="portal-main">{children}</main>
     </>
   );
 }

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { Icon } from '@/components/Icon';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,23 +34,43 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth">
-      <form className="card" onSubmit={signIn}>
+    <div className="auth split-auth">
+      <section className="auth-hero">
         <div className="brand"><img src="/logo.png" alt="BIDMAN" /></div>
-        <h1 style={{ fontSize: 24 }}>Sign in</h1>
-        <div>
-          <label htmlFor="email">Email</label>
-          <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <div className="auth-copy">
+          <div className="kicker">Bid workspace</div>
+          <h1>Every tender, from go or no-go to the final upload.</h1>
+          <p>Compliance, answers, evidence and client reporting in one calm place.</p>
         </div>
-        <div>
-          <label htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        {error && <div className="err">{error}</div>}
-        {info && <div className="note">{info}</div>}
-        <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <button type="button" className="btn g s" onClick={reset}>Forgot password</button>
-      </form>
+        <ul className="auth-points">
+          <li><Icon name="check" />Compliance tracked</li>
+          <li><Icon name="spark" />AI drafts from your evidence</li>
+          <li><Icon name="lock" />Private client portal</li>
+        </ul>
+      </section>
+      <section className="auth-form">
+        <form onSubmit={signIn}>
+          <div>
+            <h2>Sign in</h2>
+            <p className="note">Use the email your BIDMAN invite was sent to.</p>
+          </div>
+          <div>
+            <label htmlFor="email">Email</label>
+            <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <label htmlFor="password">Password</label>
+              <button type="button" className="linkbtn" onClick={reset}>Forgot password?</button>
+            </div>
+            <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          {error && <div className="err" role="alert">{error}</div>}
+          {info && <div className="note" role="status">{info}</div>}
+          <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <p className="note" style={{ textAlign: 'center', margin: 0 }}>Invite only. Ask your bid consultant for access.</p>
+        </form>
+      </section>
     </div>
   );
 }

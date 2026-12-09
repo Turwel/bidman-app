@@ -5,6 +5,7 @@ import { STAGES } from '@/lib/constants';
 import type { Stage } from '@/lib/types';
 import { daysTo, fmtDate, isLive } from '@/lib/utils';
 import { useTender } from './useTender';
+import { Icon } from '../Icon';
 import { OverviewTab } from './OverviewTab';
 import { DecideTab } from './DecideTab';
 import { ComplianceTab } from './ComplianceTab';
@@ -30,6 +31,8 @@ export function TenderView({ id }: { id: string }) {
 
   const d = daysTo(t.deadline);
   const client = ws.clientName(t.client_id);
+  const live = isLive(t.stage);
+  const gaps = (t.compliance || []).filter((c) => c.status === 'flag').length;
   const body = {
     overview: <OverviewTab id={id} />, decide: <DecideTab id={id} />, compliance: <ComplianceTab id={id} />,
     plan: <PlanTab id={id} />, questions: <QuestionsTab id={id} />, review: <ReviewTab id={id} />,
@@ -38,25 +41,24 @@ export function TenderView({ id }: { id: string }) {
 
   return (
     <>
-      <div className="top">
-        <div>
+      <div className="top thead">
+        <Link className="iconbtn" href="/dashboard" aria-label="Back to pipeline"><Icon name="back" /></Link>
+        <div className="grow">
           <div className="note">{t.buyer}{client ? ' · for ' + client : ''}</div>
           <h1>{t.title}</h1>
-          <div className="sub">
-            {t.deadline && <>Deadline {fmtDate(t.deadline)}, {t.deadline_time} · </>}
-            {d != null && isLive(t.stage) && (d < 0 ? <b style={{ color: 'var(--risk)' }}>Overdue</b> : <b>{d} days left</b>)}
-          </div>
         </div>
-        <div className="row">
-          <select value={t.stage} onChange={(e) => save({ stage: e.target.value as Stage }, 200)} style={{ width: 'auto' }} aria-label="Stage">
-            {STAGES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </select>
-          <Link className="btn g" href="/dashboard">← Pipeline</Link>
-        </div>
+        {t.deadline && (
+          <span className={`pill ${live && d != null && d <= 7 ? 'x' : ''}`}>
+            {live && d != null ? (d < 0 ? 'Overdue · ' : `${d} days left · `) : 'Deadline '}{fmtDate(t.deadline)}{t.deadline_time ? ', ' + t.deadline_time : ''}
+          </span>
+        )}
+        <select value={t.stage} onChange={(e) => save({ stage: e.target.value as Stage }, 200)} style={{ width: 'auto' }} aria-label="Stage">
+          {STAGES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
       </div>
       <nav className="tabs">
         {TABS.map(([k, n]) => (
-          <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => router.replace(`/tenders/${id}?tab=${k}`, { scroll: false })}>{n}</button>
+          <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => router.replace(`/tenders/${id}?tab=${k}`, { scroll: false })}>{n}{k === 'compliance' && gaps > 0 && <span className="count">{gaps}</span>}</button>
         ))}
       </nav>
       {body}

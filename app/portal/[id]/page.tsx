@@ -12,7 +12,7 @@ export default async function PortalTender({ params }: { params: { id: string } 
   if (!r) notFound();
   return (
     <>
-      <div className="row mb"><Link className="btn g s" href="/portal">← All tenders</Link></div>
+      <div className="row mb"><Link href="/portal" style={{ fontWeight: 600, fontSize: 14 }}>← All your tenders</Link></div>
       <ReportView r={r} />
     </>
   );
