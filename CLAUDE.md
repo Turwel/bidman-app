@@ -34,7 +34,7 @@ that shows only their own tenders.
 - Never call the Anthropic API or use the service role key from client components.
 - Keep row level security on every table. Any new table needs policies in a new migration.
 - AI must never invent facts: drafts use [placeholders] for missing facts. Keep that rule in prompts.
-- Keep the visual style: navy sidebar, stone background, single green accent, brick red only for risk.
+- Keep the visual style: midnight navy sidebar with the light logo (`public/logo-light.png`), cool grey background, single green accent, brick red only for risk. Use `public/logo.png` only on light backgrounds.
 
 ## Ideas for next steps
 - File uploads to Supabase Storage (tender packs, evidence certificates) with AI reading PDFs and Word files directly.

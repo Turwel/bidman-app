@@ -16,7 +16,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <>
       <header className="portal-top">
-        <img src="/logo.png" alt="BIDMAN" />
+        <img src="/logo-light.png" alt="BIDMAN" />
         <span className="portal-who">Client portal · {company || me.email}</span>
         <div className="right"><SignOut /></div>
       </header>

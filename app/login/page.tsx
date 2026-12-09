@@ -36,7 +36,7 @@ export default function LoginPage() {
   return (
     <div className="auth split-auth">
       <section className="auth-hero">
-        <div className="brand"><img src="/logo.png" alt="BIDMAN" /></div>
+        <div className="brand"><img src="/logo-light.png" alt="BIDMAN" /></div>
         <div className="auth-copy">
           <div className="kicker">Bid workspace</div>
           <h1>Every tender, from go or no-go to the final upload.</h1>

@@ -30,7 +30,7 @@ export function Sidebar({ email }: { email: string }) {
 
   return (
     <aside className="side">
-      <div className="brand"><img src="/logo.png" alt="BIDMAN" /></div>
+      <div className="brand"><img src="/logo-light.png" alt="BIDMAN" /></div>
       {nav('/dashboard', 'Pipeline', 'pipeline')}
       {nav('/library', 'Bid library', 'library')}
       {nav('/clients', 'Clients', 'clients')}

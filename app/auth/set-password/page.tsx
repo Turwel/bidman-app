@@ -36,7 +36,12 @@ export default function SetPasswordPage() {
   return (
     <div className="auth">
       <form className="card" onSubmit={save}>
-        <div className="brand"><img src="/logo.png" alt="BIDMAN" /></div>
+        <div className="brand">
+          <picture>
+            <source srcSet="/logo-light.png" media="(prefers-color-scheme: dark)" />
+            <img src="/logo.png" alt="BIDMAN" />
+          </picture>
+        </div>
         <h1 style={{ fontSize: 24 }}>Set your password</h1>
         <div>
           <label htmlFor="pw">New password</label>
