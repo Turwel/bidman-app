@@ -1,0 +1,19 @@
+import { adminRoute, fail, json } from '@/lib/api';
+import { completeJSON, MODEL_FAST, prompts } from '@/lib/ai';
+
+type Item = { requirement?: string; section?: string; type?: string; evidence?: string };
+
+export const POST = adminRoute(async (req) => {
+  const { text } = await req.json();
+  if (!text || !String(text).trim()) return fail('Paste the tender text first');
+  const r = await completeJSON<{ items?: Item[] }>(prompts.extractCompliance(String(text)), MODEL_FAST, 6000);
+  const items = (r.items || [])
+    .filter((x) => x && x.requirement)
+    .map((x) => ({
+      requirement: String(x.requirement),
+      section: String(x.section || ''),
+      type: String(x.type || 'Pass/fail'),
+      evidence: String(x.evidence || ''),
+    }));
+  return json({ items });
+});

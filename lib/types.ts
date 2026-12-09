@@ -1,0 +1,116 @@
+export type Stage = 'new' | 'qualify' | 'bid' | 'submitted' | 'won' | 'lost' | 'nobid';
+export type CompStatus = 'todo' | 'ok' | 'flag' | 'na';
+export type QStatus = 'notstarted' | 'drafting' | 'review' | 'final';
+
+export interface ComplianceItem {
+  id: string;
+  req: string;
+  section: string;
+  type: string;
+  owner: string;
+  evidence: string;
+  status: CompStatus;
+}
+
+export interface Task {
+  id: string;
+  name: string;
+  owner: string;
+  start: string;
+  end: string;
+  done: boolean;
+}
+
+export interface Review {
+  score?: number | '';
+  strengths?: string[];
+  gaps?: string[];
+}
+
+export interface Question {
+  id: string;
+  title: string;
+  weight: number | '';
+  limit: number | '';
+  status: QStatus;
+  criteria: string;
+  themes: string;
+  facts: string;
+  evidence: string[];
+  answer: string;
+  review: Review;
+}
+
+export interface Tender {
+  id: string;
+  client_id: string | null;
+  title: string;
+  buyer: string;
+  value: number;
+  deadline: string | null;
+  deadline_time: string;
+  portal: string;
+  procedure: string;
+  weighting: string;
+  contract_length: string;
+  notes: string;
+  stage: Stage;
+  score: Record<string, number>;
+  decision: '' | 'bid' | 'nobid';
+  decision_note: string;
+  ai_advice: string;
+  compliance: ComplianceItem[];
+  tasks: Task[];
+  questions: Question[];
+  checks: Record<string, boolean>;
+  result: '' | 'won' | 'lost';
+  feedback: string;
+  lessons: string;
+  quality_score: string;
+  price_score: string;
+  submitted_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Client {
+  id: string;
+  name: string;
+  contact_name: string;
+  contact_email: string;
+  created_at: string;
+}
+
+export type LibraryType = 'answer' | 'case study' | 'policy' | 'CV' | 'stat';
+
+export interface LibraryItem {
+  id: string;
+  title: string;
+  type: LibraryType;
+  tags: string;
+  body: string;
+  updated_at: string;
+}
+
+export interface Profile {
+  id: string;
+  email: string | null;
+  full_name: string;
+  role: 'admin' | 'client';
+  client_id: string | null;
+}
+
+/** Trimmed tender returned to client portal users by client_tender_reports(). */
+export interface ClientReport {
+  id: string;
+  title: string;
+  buyer: string;
+  deadline: string | null;
+  deadline_time: string;
+  stage: Stage;
+  decision: string;
+  compliance: { req: string; status: CompStatus; evidence: string }[];
+  tasks: { name: string; owner: string; end: string; done: boolean }[];
+  questions: { title: string; weight: number | ''; status: QStatus; score: number | '' | null }[];
+  updated_at: string;
+}
