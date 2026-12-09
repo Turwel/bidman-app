@@ -84,7 +84,7 @@ textarea { resize: vertical; line-height: 1.55; }
 
 /* dashboard layout */
 .dash { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-top: 20px; }
-.dash-main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.dash-main { flex: 999 1 940px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .dash-side { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .dash-side h2 { font-size: 16px; }
 .timeline { list-style: none; margin: 0 0 0 6px; padding: 0 0 0 16px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
@@ -180,7 +180,8 @@ td input, td select { padding: 6px 8px; font-size: 14px; }
 .qhead { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .qmeta { display: flex; flex-wrap: wrap; gap: 10px; }
 .qmeta label { display: flex; align-items: center; gap: 8px; margin: 0; background: var(--chip); color: var(--ink); border-radius: 8px; padding: 4px 4px 4px 10px; font-size: 12px; }
-.qmeta input, .qmeta select { width: auto; max-width: 110px; padding: 4px 8px; font-size: 13px; border-width: 1px; }
+.qmeta input, .qmeta select { width: auto; max-width: 84px; padding: 4px 8px; font-size: 13px; border-width: 1px; }
+.qmeta select { max-width: 130px; }
 .qtitle { border: 0; padding: 0; font-size: 18px; font-weight: 700; line-height: 1.4; resize: none; background: none; }
 .qtitle:focus-visible { outline-offset: 4px; }
 .qtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
@@ -288,7 +289,7 @@ pre.out { white-space: pre-wrap; background: var(--chip); border-radius: 10px; p
 .portal-top .right button, .signout { background: none; border: 1px solid #3a4660; color: #fff; border-radius: 8px; padding: 0 14px; min-height: 36px; font-size: 13px; font-weight: 600; }
 .portal-top .right button:hover { border-color: #7fc2a3; }
 
-@media (max-width: 1280px) {
+@media (max-width: 1400px) {
   .qwork { grid-template-columns: 250px minmax(0, 1fr); }
   .qside { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 }
