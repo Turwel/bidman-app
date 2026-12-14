@@ -21,6 +21,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <div className="right"><SignOut /></div>
       </header>
       <main className="portal-main">{children}</main>
+      <footer className="portal-foot">BIDMAN client portal · <a href="/privacy">Privacy notice</a></footer>
     </>
   );
 }

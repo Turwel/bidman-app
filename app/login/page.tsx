@@ -69,6 +69,7 @@ export default function LoginPage() {
           {info && <div className="note" role="status">{info}</div>}
           <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           <p className="note" style={{ textAlign: 'center', margin: 0 }}>Invite only. Ask your bid consultant for access.</p>
+          <p className="note" style={{ textAlign: 'center', margin: 0 }}><a href="/privacy">Privacy notice</a></p>
         </form>
       </section>
     </div>

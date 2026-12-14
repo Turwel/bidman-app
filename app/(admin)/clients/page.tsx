@@ -6,6 +6,7 @@ import { STAGE_NAME } from '@/lib/constants';
 import { postJSON } from '@/lib/aiClient';
 import type { Client } from '@/lib/types';
 import { fmtDate, money } from '@/lib/utils';
+import { companyIncomplete } from '@/lib/company';
 
 function ClientForm({ initial, onDone }: { initial?: Client; onDone: () => void }) {
   const { saveClient } = useWorkspace();
@@ -59,6 +60,9 @@ export default function ClientsPage() {
         <div><h1>Clients</h1><div className="sub">Every client, the tenders you run for them and their portal access.</div></div>
         <button className="btn" onClick={() => setEditing('new')}>＋ New client</button>
       </div>
+      {companyIncomplete && (
+        <div className="card mb warnbox">Before you invite clients, fill in your company details in lib/company.ts. They appear on the <a href="/privacy" target="_blank" rel="noreferrer">privacy notice</a> clients can open from the portal.</div>
+      )}
       {editing && <ClientForm initial={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
       {list.length ? list.map((c) => {
         const items = Object.values(tenders).filter((t) => t.client_id === c.id);
