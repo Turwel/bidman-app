@@ -15,6 +15,7 @@ export const POST = adminRoute(async (req) => {
   const r = await completeJSON<Raw>(prompts.extractDetails(src.text), MODEL_FAST, 2500, src.docs);
   const deadline = str(r.deadline);
   const time = str(r.deadline_time);
+  const clarify = str(r.clarify_by);
   const value = typeof r.value === 'number' ? r.value : Number(String(r.value ?? '').replace(/[^0-9.]/g, '')) || 0;
   return json({
     source: src.name,
@@ -24,6 +25,7 @@ export const POST = adminRoute(async (req) => {
       value: value > 0 ? Math.round(value) : 0,
       deadline: /^\d{4}-\d{2}-\d{2}$/.test(deadline) ? deadline : '',
       deadline_time: /^\d{2}:\d{2}$/.test(time) ? time : '',
+      clarify_by: /^\d{4}-\d{2}-\d{2}$/.test(clarify) ? clarify : '',
       portal: str(r.portal),
       procedure: str(r.procedure),
       weighting: str(r.weighting),

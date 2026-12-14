@@ -8,13 +8,13 @@ import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
 import { useTender } from './useTender';
 
-type DetailKey = 'title' | 'buyer' | 'value' | 'deadline' | 'deadline_time' | 'portal' | 'procedure' | 'weighting' | 'contract_length';
+type DetailKey = 'title' | 'buyer' | 'value' | 'deadline' | 'deadline_time' | 'clarify_by' | 'portal' | 'procedure' | 'weighting' | 'contract_length';
 type Found = { details: Partial<Record<DetailKey, string | number>>; facts: string[]; source: string };
 type Row = { key: DetailKey; label: string; value: string | number; source: string; pick: boolean };
 
 const LABELS: [DetailKey, string][] = [
   ['title', 'Tender title'], ['buyer', 'Buyer'], ['value', 'Estimated value (£)'], ['deadline', 'Deadline'],
-  ['deadline_time', 'Deadline time'], ['portal', 'Portal / link'], ['procedure', 'Procedure'],
+  ['deadline_time', 'Deadline time'], ['clarify_by', 'Clarification deadline'], ['portal', 'Portal / link'], ['procedure', 'Procedure'],
   ['weighting', 'Quality / price split'], ['contract_length', 'Contract length'],
 ];
 

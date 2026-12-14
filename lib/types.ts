@@ -51,6 +51,24 @@ export interface SubmitItem {
   done: boolean;
 }
 
+export type ClarStatus = 'draft' | 'asked' | 'answered';
+
+/** A question raised with the buyer, or published by the buyer, and its official answer. */
+export interface Clarification {
+  id: string;
+  question: string;
+  answer: string;
+  status: ClarStatus;
+  /** Buyer's reference number, if any. */
+  ref: string;
+  asked_on: string;
+  answered_on: string;
+  /** Ids of the quality questions this affects. Empty means it applies to the whole tender. */
+  links: string[];
+  /** Where it came from: written by us, suggested by AI or read from the buyer's log. */
+  source: string;
+}
+
 export interface Tender {
   id: string;
   client_id: string | null;
@@ -74,6 +92,8 @@ export interface Tender {
   questions: Question[];
   checks: Record<string, boolean>;
   submission_list?: SubmitItem[];
+  clarifications?: Clarification[];
+  clarify_by?: string | null;
   result: '' | 'won' | 'lost';
   feedback: string;
   lessons: string;

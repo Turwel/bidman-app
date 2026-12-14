@@ -11,13 +11,14 @@ import { OverviewTab } from './OverviewTab';
 import { DecideTab } from './DecideTab';
 import { ComplianceTab } from './ComplianceTab';
 import { PlanTab } from './PlanTab';
+import { ClarificationsTab } from './ClarificationsTab';
 import { QuestionsTab } from './QuestionsTab';
 import { ReviewTab } from './ReviewTab';
 import { SubmitTab } from './SubmitTab';
 import { ReportTab } from './ReportTab';
 
 const TABS = [
-  ['overview', 'Overview'], ['decide', 'Bid / No-bid'], ['compliance', 'Compliance'], ['plan', 'Plan'],
+  ['overview', 'Overview'], ['decide', 'Bid / No-bid'], ['compliance', 'Compliance'], ['clarify', 'Clarifications'], ['plan', 'Plan'],
   ['questions', 'Questions'], ['review', 'Review'], ['submit', 'Submit & learn'], ['report', 'Client report'],
 ] as const;
 
@@ -34,8 +35,9 @@ export function TenderView({ id }: { id: string }) {
   const client = ws.clientName(t.client_id);
   const live = isLive(t.stage);
   const gaps = (t.compliance || []).filter((c) => c.status === 'flag').length;
+  const waiting = (t.clarifications || []).filter((c) => c.status === 'asked').length;
   const body = {
-    overview: <OverviewTab id={id} />, decide: <DecideTab id={id} />, compliance: <ComplianceTab id={id} />,
+    overview: <OverviewTab id={id} />, decide: <DecideTab id={id} />, compliance: <ComplianceTab id={id} />, clarify: <ClarificationsTab id={id} />,
     plan: <PlanTab id={id} />, questions: <QuestionsTab id={id} />, review: <ReviewTab id={id} />,
     submit: <SubmitTab id={id} />, report: <ReportTab id={id} />,
   }[tab] ?? <OverviewTab id={id} />;
@@ -62,7 +64,7 @@ export function TenderView({ id }: { id: string }) {
       </div>
       <nav className="tabs">
         {TABS.map(([k, n]) => (
-          <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => router.replace(`/tenders/${id}?tab=${k}`, { scroll: false })}>{n}{k === 'compliance' && gaps > 0 && <span className="count">{gaps}</span>}</button>
+          <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => router.replace(`/tenders/${id}?tab=${k}`, { scroll: false })}>{n}{k === 'compliance' && gaps > 0 && <span className="count">{gaps}</span>}{k === 'clarify' && waiting > 0 && <span className="count n" title="Waiting for the buyer's answer">{waiting}</span>}</button>
         ))}
       </nav>
       {body}

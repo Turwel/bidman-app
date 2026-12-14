@@ -11,6 +11,13 @@ import { UploadButton } from '../UploadButton';
 import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
 import { AnswerHistory } from './AnswerHistory';
 import { saveVersion, type AnswerVersion } from '@/lib/versions';
+import { answeredFor } from '@/lib/clarify';
+import { useRouter } from 'next/navigation';
+
+type EditMode = 'shorten' | 'fit' | 'persuasive' | 'criteria' | 'proofread' | 'custom';
+const EDITS: [EditMode, string][] = [['shorten', 'Shorten'], ['fit', 'Fit to limit'], ['persuasive', 'More persuasive'], ['criteria', 'Match the criteria'], ['proofread', 'Proofread']];
+/** An AI edit waiting for the writer to accept it. `before` is the answer it was made from. */
+type Proposal = { qid: string; text: string; start: number; end: number; whole: boolean; before: string; label: string };
 
 const blankQ = (): Question => ({ id: rid(), title: '', weight: '', limit: '', status: 'notstarted', criteria: '', themes: '', facts: '', evidence: [], answer: '', review: {} });
 
@@ -33,13 +40,19 @@ export function QuestionsTab({ id }: { id: string }) {
   const [bulk, setBulk] = useState<{ done: number; total: number; title: string } | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const stopBulk = useRef(false);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  const [selRange, setSelRange] = useState<[number, number]>([0, 0]);
+  const [editing, setEditing] = useState('');
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [instruction, setInstruction] = useState('');
+  const router = useRouter();
   if (!t) return null;
   const q = t.questions || [];
   const si = Math.max(0, Math.min(sel, q.length - 1));
   const cur = q[si];
   const lib = Object.values(ws.library);
 
-  const pick = (i: number) => { setSel(i); setConfirmOverwrite(false); setConfirmDel(false); };
+  const pick = (i: number) => { setSel(i); setConfirmOverwrite(false); setConfirmDel(false); setProposal(null); setSelRange([0, 0]); };
 
   async function extract() {
     setBusyEx(true);
@@ -131,6 +144,39 @@ export function QuestionsTab({ id }: { id: string }) {
       ws.toast('AI error: ' + (e as Error).message);
     }
     setDrafting(false);
+  }
+
+  /** Asks AI to edit the selected text, or the whole answer when nothing is selected. Shows the result for approval. */
+  async function aiEdit(mode: EditMode, label: string) {
+    if (!cur?.answer?.trim()) return ws.toast('Write or draft an answer first');
+    const answer = cur.answer;
+    const [a, b] = selRange[1] > selRange[0] ? selRange : [0, answer.length];
+    const whole = a === 0 && b === answer.length;
+    const text = answer.slice(a, b);
+    const lim = Number(cur.limit) || 0;
+    const outside = words(stripMarkers(answer.slice(0, a) + ' ' + answer.slice(b)));
+    const target = lim ? Math.round(lim * 0.95) - outside : 0;
+    if (mode === 'fit' && (!lim || target < 10)) return ws.toast(lim ? 'The rest of the answer already uses the word limit: select more text' : 'Set a word limit first');
+    if (mode === 'custom' && !instruction.trim()) return ws.toast('Say what to change');
+    setEditing(label);
+    try {
+      const r = await postJSON<{ text: string }>('/api/ai/rewrite', { question: cur, text, mode, instruction, whole, target });
+      setProposal({ qid: cur.id, text: whole ? r.text : r.text.trim(), start: a, end: b, whole, before: answer, label });
+    } catch (e) {
+      ws.toast('AI error: ' + (e as Error).message);
+    }
+    setEditing('');
+  }
+
+  async function acceptEdit() {
+    if (!cur || !proposal) return;
+    if (cur.answer !== proposal.before) { setProposal(null); return ws.toast('The answer changed while AI was editing it. Run the edit again.'); }
+    const next = proposal.whole ? proposal.text : cur.answer.slice(0, proposal.start) + proposal.text + cur.answer.slice(proposal.end);
+    await snapshot(cur, 'Before AI edit: ' + proposal.label.toLowerCase());
+    setItem('questions', si, 'answer', next, 300);
+    setProposal(null);
+    setSelRange([0, 0]);
+    setInstruction('');
   }
 
   async function copy() {
@@ -233,6 +279,10 @@ export function QuestionsTab({ id }: { id: string }) {
   const curMatches = matches[cur.id];
   const rv = (cur.review || {}) as Review;
   const hasReview = rv.score !== undefined && rv.score !== '';
+  const hasSel = selRange[1] > selRange[0] && selRange[1] <= (cur.answer || '').length;
+  const selWords = hasSel ? words(stripMarkers(cur.answer.slice(selRange[0], selRange[1]))) : 0;
+  const clar = answeredFor(t, cur.id);
+  const openClar = (t.clarifications || []).filter((c) => c.status !== 'answered' && (!c.links?.length || c.links.includes(cur.id))).length;
 
   return (
     <div className="qwork">
@@ -264,8 +314,35 @@ export function QuestionsTab({ id }: { id: string }) {
             {confirmDel ? 'Delete?' : <Icon name="trash" size={17} />}
           </button>
         </div>
+        {cur.answer?.trim() && !drafting && (
+          <div className="improve">
+            <span className="note">{hasSel ? `Improve the selected ${selWords} ${selWords === 1 ? 'word' : 'words'}:` : 'Improve the whole answer, or select a part first:'}</span>
+            {EDITS.map(([m, n]) => (
+              <button key={m} className="chipb" onClick={() => aiEdit(m, n)} disabled={!!editing || !!proposal || (m === 'fit' && !over && !hasSel)} title={m === 'fit' && !limit ? 'Set a word limit first' : undefined}>
+                {editing === n ? 'Working…' : n}
+              </button>
+            ))}
+            <input aria-label="Tell AI what to change" placeholder="Or tell AI what to change, such as Add a short summary at the start" value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') aiEdit('custom', 'Your instruction'); }} disabled={!!editing || !!proposal} />
+            <button className="btn g s" onClick={() => aiEdit('custom', 'Your instruction')} disabled={!!editing || !!proposal || !instruction.trim()}>{editing === 'Your instruction' ? 'Working…' : 'Apply'}</button>
+          </div>
+        )}
+        {proposal && proposal.qid === cur.id && (() => {
+          const oldW = words(stripMarkers(proposal.before.slice(proposal.start, proposal.end)));
+          const newW = words(stripMarkers(proposal.text));
+          return (
+            <div className="proposal">
+              <div className="row"><b>{proposal.label}: suggested {proposal.whole ? 'answer' : 'replacement for the selected text'}</b><span className="note right">{oldW} → {newW} words</span></div>
+              <div className="txt">{proposal.text}</div>
+              <div className="row">
+                <button className="btn s" onClick={acceptEdit}><Icon name="check" size={14} />Replace</button>
+                <button className="btn g s" onClick={() => setProposal(null)}>Discard</button>
+                <span className="note">The current answer is saved in the version history first.</span>
+              </div>
+            </div>
+          );
+        })()}
         <label className="sr" htmlFor="qanswer">Answer</label>
-        <textarea id="qanswer" className="qanswer" value={cur.answer} placeholder="Write the answer here, or draft it with AI from the criteria, themes and evidence." onChange={(e) => set('answer', e.target.value)} readOnly={drafting} />
+        <textarea id="qanswer" ref={answerRef} className="qanswer" value={cur.answer} placeholder="Write the answer here, or draft it with AI from the criteria, themes and evidence." onChange={(e) => { set('answer', e.target.value); setSelRange([0, 0]); }} onSelect={(e) => { const el = e.currentTarget; setSelRange([el.selectionStart, el.selectionEnd]); }} readOnly={drafting || !!proposal} />
         <div className="qfoot">
           <b className={over ? 'risk' : ''}>{w} / {limit || '∞'} words</b>
           <div className="bar grow"><i style={{ width: `${limit ? Math.min(100, (w / limit) * 100) : 0}%`, background: over ? 'var(--risk)' : undefined }} /></div>
@@ -295,6 +372,18 @@ export function QuestionsTab({ id }: { id: string }) {
           <label htmlFor="qfacts" className="mt">Facts and notes for this answer</label>
           <textarea id="qfacts" rows={3} value={cur.facts} placeholder="Team size, response times, contract examples…" onChange={(e) => set('facts', e.target.value)} />
         </section>
+        {(clar.length > 0 || openClar > 0) && (
+          <section className="card">
+            <div className="row"><h3 style={{ margin: 0 }}>Buyer clarifications</h3><span className="note right">{clar.length} answered</span></div>
+            {clar.length > 0 && (
+              <ul className="qclar">
+                {clar.slice(0, 4).map((c) => <li key={c.id}><b>{c.question.length > 90 ? c.question.slice(0, 90) + '…' : c.question}</b><br /><span className="note">{c.answer.length > 160 ? c.answer.slice(0, 160) + '…' : c.answer}</span></li>)}
+              </ul>
+            )}
+            <p className="note" style={{ margin: '6px 0' }}>{clar.length ? 'AI drafts follow these answers. ' : ''}{openClar ? `${openClar} still waiting or not sent.` : ''}</p>
+            <button className="linkbtn" onClick={() => router.replace(`/tenders/${id}?tab=clarify`, { scroll: false })}>Open the clarification log</button>
+          </section>
+        )}
         <section className="card">
           <div className="row"><h3 style={{ margin: 0 }}>Answer check</h3>{hasReview && <span className="score right">{Number(rv.score) * 10}</span>}</div>
           <p className="note" style={{ margin: '4px 0 10px' }}>How well the answer meets the buyer&apos;s criteria, scored as a strict evaluator would.</p>

@@ -101,12 +101,12 @@ export async function fileLink(f: { path: string; name: string }): Promise<strin
 }
 
 /** Asks an AI route to read each stored file in turn and gathers the arrays found under `key`. */
-export async function readStored<T>(url: string, key: string, files: TenderFile[]): Promise<{ results: T[]; skipped: string[] }> {
+export async function readStored<T>(url: string, key: string, files: TenderFile[], extra: Record<string, unknown> = {}): Promise<{ results: T[]; skipped: string[] }> {
   const results: T[] = [];
   const skipped: string[] = [];
   for (const f of files) {
     try {
-      const r = await postJSON<Record<string, T[]>>(url, { tenderId: f.tender_id, fileId: f.id });
+      const r = await postJSON<Record<string, T[]>>(url, { ...extra, tenderId: f.tender_id, fileId: f.id });
       results.push(...(r[key] || []));
     } catch (e) {
       skipped.push(`${f.name}: ${(e as Error).message}`);
@@ -116,9 +116,9 @@ export async function readStored<T>(url: string, key: string, files: TenderFile[
 }
 
 /** Stores the chosen files, then has the AI read them. */
-export async function uploadAndRead<T>(url: string, key: string, tenderId: string, files: File[]) {
+export async function uploadAndRead<T>(url: string, key: string, tenderId: string, files: File[], extra: Record<string, unknown> = {}) {
   const up = await uploadFiles(tenderId, files);
-  const r = await readStored<T>(url, key, up.stored);
+  const r = await readStored<T>(url, key, up.stored, extra);
   return { results: r.results, skipped: [...up.skipped, ...r.skipped], stored: up.stored };
 }
 

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { CRITERIA } from './constants';
 import { bidScore } from './metrics';
 import type { LibraryItem, Question, Tender } from './types';
+import { answeredFor } from './clarify';
 import { stripMarkers, words } from './utils';
 
 export const MODEL_DRAFT = process.env.ANTHROPIC_MODEL_DRAFT || 'claude-sonnet-5-5';
@@ -40,6 +41,7 @@ export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTok
 
 const STYLE = 'Write in British English. Do not use em dashes.';
 
+
 export const tenderContext = (t: Tender, clientName = '') =>
   `Tender: ${t.title}
 Buyer: ${t.buyer}
@@ -47,6 +49,7 @@ Bidding company (our client): ${clientName || 'not stated'}
 Value: ${t.value || 'n/a'}
 Quality/price: ${t.weighting || 'n/a'}
 Contract length: ${t.contract_length || 'n/a'}
+Clarification deadline: ${t.clarify_by || 'not recorded'}
 Notes: ${String(t.notes || '').slice(0, 3000)}`;
 
 export const prompts = {
@@ -114,7 +117,7 @@ ${text.slice(0, 60000)}`,
 
   extractDetails: (text: string) =>
     `Read this UK tender document and pull out the key tender details. Use only what the document says.
-Return JSON: {"title":"tender or contract title","buyer":"contracting authority","value":estimated total contract value in pounds as a number,"deadline":"tender submission deadline as YYYY-MM-DD","deadline_time":"submission time as HH:MM, 24 hour","portal":"e-tendering portal name or link","procedure":"procurement procedure, such as Open, Competitive Flexible or Restricted","weighting":"quality/price split such as 60/40, add social value if separate","contract_length":"initial term and any extension options","facts":["short line for each other key fact a bidder must know: clarification deadline, site visits, lots, TUPE, mobilisation date, insurance levels, framework or call-off rules, minimum turnover"]}
+Return JSON: {"title":"tender or contract title","buyer":"contracting authority","value":estimated total contract value in pounds as a number,"deadline":"tender submission deadline as YYYY-MM-DD","deadline_time":"submission time as HH:MM, 24 hour","clarify_by":"last date for clarification questions as YYYY-MM-DD","portal":"e-tendering portal name or link","procedure":"procurement procedure, such as Open, Competitive Flexible or Restricted","weighting":"quality/price split such as 60/40, add social value if separate","contract_length":"initial term and any extension options","facts":["short line for each other key fact a bidder must know: clarification deadline, site visits, lots, TUPE, mobilisation date, insurance levels, framework or call-off rules, minimum turnover"]}
 Use null for any detail the document does not give. Never guess dates, values or splits. ${STYLE}
 
 ${text.slice(0, 60000)}`,
@@ -146,6 +149,7 @@ ${text.slice(0, 60000)}`,
     const expiry = (x: LibraryItem) => (x.expires_on ? (x.expires_on < todayIso ? ` (EXPIRED on ${x.expires_on}: do not present it as current, use a placeholder for the renewed details)` : ` (valid until ${x.expires_on})`) : '');
     const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}${expiry(x)}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
     const lim = Number(q.limit) || 0;
+    const clar = answeredFor(t, q.id).map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join('\n');
     return `You are an expert UK bid writer. Write the answer to this tender quality question for the bidding company. ${STYLE}
 Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; after any sentence that relies on an evidence item, add that item's marker exactly as given, such as [E1], so the writer can check the source (markers do not count towards the word limit, and placeholders must never look like markers); ${lim ? `stay under ${Math.round(lim * 0.95)} words` : 'keep it concise'}. Output only the answer text.
 
@@ -156,9 +160,40 @@ SCORING CRITERIA: ${q.criteria || 'not given'}
 WIN THEMES: ${q.themes || 'none given'}
 FACTS AND NOTES: ${q.facts || 'none'}
 
+BUYER CLARIFICATIONS (official answers from the buyer; where they differ from the tender documents or the notes, follow the clarification):
+${clar || 'none'}
+
 EVIDENCE FROM LIBRARY:
 ${ev || 'none selected'}`;
   },
+
+  rewrite: (q: Question, text: string, how: string, whole: boolean) =>
+    `You are an expert UK bid writer editing ${whole ? 'a tender answer' : 'part of a tender answer'}. ${STYLE}
+Task: ${how}
+Rules: keep every fact, figure, name and date exactly as written; never add facts, statistics, clients, accreditations or quotes that are not in the text; keep every source marker such as [E1] after the sentence it supports; keep every placeholder in square brackets such as [number of operatives] unless the task says otherwise; keep the existing headings and list style unless the task asks to change them.${whole ? '' : ' Return only the edited passage, so it can replace the original in place.'}
+Output only the edited text, with no comments before or after it.
+
+QUESTION: ${q.title}
+SCORING CRITERIA: ${q.criteria || 'not given'}
+WIN THEMES: ${q.themes || 'none given'}
+
+TEXT TO EDIT:
+${text.slice(0, 30000)}`,
+
+  suggestClarifications: (t: Tender, text: string) =>
+    `You are a senior UK bid manager reading a tender document for a bidder. List the clarification questions worth raising with the buyer before writing the bid. ${STYLE}
+Look for: contradictions between sections; missing information a bidder needs to price or answer, such as volumes, sites, TUPE data, current contract values or KPIs; unclear scoring or evaluation rules; unclear word or page limits; unclear submission format; unrealistic or unclear dates; terms that may be a risk.
+Rules: only raise points this document actually leaves unclear; quote the section or page; phrase each as a neutral, polite question the buyer would publish to all bidders, without naming the bidder or revealing its approach; at most 12, most important first.
+${(t.clarifications || []).length ? `Already in the log, do not repeat:\n${(t.clarifications || []).map((c) => '- ' + c.question).join('\n')}\n` : ''}Return JSON: {"items":[{"question":"the question to send","why":"under 20 words: why it matters for the bid","ref":"section or page"}]}
+
+${text.slice(0, 60000)}`,
+
+  importClarifications: (text: string) =>
+    `Read this document. If it is a buyer's clarification log or Q&A (questions from bidders with the buyer's answers), list every question and answer pair. ${STYLE}
+Rules: copy the question and answer faithfully, keeping figures, dates and references exactly; include the buyer's reference number if shown; skip questions with no answer yet only if no answer is given; do not summarise away facts; if the document is not a clarification log, return an empty list.
+Return JSON: {"items":[{"ref":"number or empty","question":"","answer":"","date":"YYYY-MM-DD if the answer date is shown, otherwise empty"}]}
+
+${text.slice(0, 60000)}`,
 
   matchLibrary: (q: Question, items: LibraryItem[]) =>
     `You help a UK bid writer pick evidence. Rank the library items by how useful each would be as evidence for answering this tender question. Only include items that genuinely help; it is fine to return none.
