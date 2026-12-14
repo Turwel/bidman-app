@@ -34,6 +34,7 @@ export function Sidebar({ email }: { email: string }) {
       {nav('/dashboard', 'Pipeline', 'pipeline')}
       {nav('/library', 'Bid library', 'library')}
       {nav('/clients', 'Clients', 'clients')}
+      {nav('/reports', 'Win and loss', 'trophy')}
       <button className="nav" onClick={() => setOpen(true)}><Icon name="plus" />New tender</button>
       <h4>Due soon</h4>
       <div className="qlinks">

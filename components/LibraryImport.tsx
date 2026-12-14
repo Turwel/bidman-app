@@ -9,7 +9,7 @@ import { fmtDate, words } from '@/lib/utils';
 import { Icon } from './Icon';
 import { UploadButton } from './UploadButton';
 
-type Proposed = { title: string; type: LibraryType; tags: string; body: string; source: string; pick: boolean; dupe: boolean; open: boolean };
+type Proposed = { title: string; type: LibraryType; tags: string; body: string; expires_on: string | null; source: string; pick: boolean; dupe: boolean; open: boolean };
 
 /** Upload company documents, let AI split them into library items, then review and add the ones you want. */
 export function LibraryImport() {
@@ -67,7 +67,7 @@ export function LibraryImport() {
     const chosen = items.filter((x) => x.pick);
     if (!chosen.length) return toast('Nothing selected');
     setSaving(true);
-    for (const x of chosen) await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, body: x.body, source: x.source });
+    for (const x of chosen) await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, body: x.body, source: x.source, ...(x.expires_on ? { expires_on: x.expires_on } : {}) });
     setItems(items.filter((x) => !x.pick));
     setSaving(false);
     toast(`${chosen.length} item${chosen.length === 1 ? '' : 's'} added to the library`);
@@ -117,12 +117,15 @@ export function LibraryImport() {
                 </div>
                 <div className="row pmeta">
                   {x.dupe && <span className="pill w">Similar title already in the library</span>}
-                  <span className="note">{words(x.body)} words · from {x.source}</span>
+                  <span className="note">{words(x.body)} words · from {x.source}{x.expires_on ? ` · expires ${fmtDate(x.expires_on)}` : ''}</span>
                   <button className="linkbtn right" onClick={() => upd(i, { open: !x.open })}>{x.open ? 'Hide text' : 'Check and edit text'}</button>
                 </div>
                 {x.open ? (
                   <>
-                    <label>Tags<input value={x.tags} onChange={(e) => upd(i, { tags: e.target.value })} /></label>
+                    <div className="f2">
+                      <label>Tags<input value={x.tags} onChange={(e) => upd(i, { tags: e.target.value })} /></label>
+                      <label>Expiry date (certificates and insurance)<input type="date" value={x.expires_on || ''} onChange={(e) => upd(i, { expires_on: e.target.value || null })} /></label>
+                    </div>
                     <textarea rows={8} value={x.body} onChange={(e) => upd(i, { body: e.target.value })} aria-label="Text" />
                   </>
                 ) : (

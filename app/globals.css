@@ -336,3 +336,33 @@ pre.out { white-space: pre-wrap; background: var(--chip); border-radius: 10px; p
 .proposed .pmeta { gap: 8px; }
 .proposed .pprev { margin: 0; color: var(--mut); font-size: 13px; }
 .proposed label { font-size: 12px; }
+
+/* Upkeep and planning */
+.upkeep { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.upkeep li { display: flex; gap: 8px; align-items: center; }
+.warnbox { display: flex; gap: 10px; align-items: center; background: var(--warnbg); color: var(--warn); border-color: transparent; font-weight: 600; }
+.bulk { display: flex; flex-direction: column; gap: 6px; border: 1.5px solid var(--acc); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+
+/* Win and loss */
+.minibar { display: inline-block; height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; vertical-align: middle; }
+.minibar i { display: block; height: 100%; background: var(--acc); border-radius: 4px; }
+.rate { display: inline-flex; align-items: center; gap: 8px; }
+.rate .minibar { width: 70px; }
+.stagebars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.stagebars li { display: grid; grid-template-columns: 100px 1fr 32px 90px; gap: 10px; align-items: center; font-size: 13px; }
+.stagebars .minibar { width: 100%; height: 12px; }
+.stagebars .minibar.lost i { background: var(--risk); }
+.stagebars .minibar.nobid i { background: var(--mut); }
+.lessons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.lessons li { border-top: 1px solid var(--line); padding-top: 10px; }
+.lessons li:first-child { border-top: 0; padding-top: 0; }
+.lessons p { margin: 6px 0 0; color: var(--mut); }
+
+/* Submission checklist */
+.subgroup h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 18px 0 6px; }
+.subgroup ul { list-style: none; margin: 0; padding: 0; }
+.subgroup li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.subgroup li input[type='checkbox'] { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.subgroup li > div { flex: 1; }
+.subgroup li.done b { text-decoration: line-through; color: var(--mut); }
+.subgroup .src { font-size: 11px; }

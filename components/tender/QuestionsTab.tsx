@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Q_STATUS, Q_STATUS_NAME } from '@/lib/constants';
 import { postJSON, postStream } from '@/lib/aiClient';
 import { questionsPct } from '@/lib/metrics';
@@ -30,6 +30,9 @@ export function QuestionsTab({ id }: { id: string }) {
   const [matching, setMatching] = useState(false);
   const [checking, setChecking] = useState(false);
   const [histKey, setHistKey] = useState(0);
+  const [bulk, setBulk] = useState<{ done: number; total: number; title: string } | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const stopBulk = useRef(false);
   if (!t) return null;
   const q = t.questions || [];
   const si = Math.max(0, Math.min(sel, q.length - 1));
@@ -66,6 +69,43 @@ export function QuestionsTab({ id }: { id: string }) {
       ws.toast('Could not read the files: ' + (e as Error).message);
     }
     setBusyEx(false);
+  }
+
+  /**
+   * Drafts every question that has no answer yet, one after another.
+   * Where no evidence is chosen, it first picks the library items AI rates 60 or more.
+   */
+  async function draftAll() {
+    const todo = q.map((x, i) => ({ x, i })).filter(({ x }) => x.title?.trim() && !x.answer?.trim());
+    if (!todo.length) return ws.toast('Every question already has an answer');
+    if (!confirmAll) return setConfirmAll(true);
+    setConfirmAll(false);
+    stopBulk.current = false;
+    let qs = [...q];
+    let done = 0;
+    const failed: string[] = [];
+    for (const { i } of todo) {
+      if (stopBulk.current) break;
+      const base = qs[i];
+      setBulk({ done, total: todo.length, title: base.title });
+      try {
+        let evidence = base.evidence || [];
+        if (!evidence.length && lib.length) {
+          const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: base }).catch(() => ({ matches: [] as Match[] }));
+          evidence = r.matches.filter((m) => m.score >= 60 && ws.library[m.id]).slice(0, 3).map((m) => m.id);
+        }
+        const withEv = { ...base, evidence };
+        const text = await postStream('/api/ai/draft', { tenderId: id, question: withEv }, () => undefined);
+        qs = qs.map((y, j) => (j === i ? { ...withEv, answer: text, status: y.status === 'notstarted' ? 'drafting' : y.status } : y));
+        save({ questions: qs }, 200);
+        await snapshot({ ...withEv, answer: text }, 'AI draft (all questions)');
+        done++;
+      } catch (e) {
+        failed.push(`${base.title}: ${(e as Error).message}`);
+      }
+    }
+    setBulk(null);
+    ws.toast([`${done} of ${todo.length} drafted`, stopBulk.current ? 'stopped' : '', failed.length ? 'Not drafted: ' + failed.join('; ') : ''].filter(Boolean).join('. '));
   }
 
   /** Saves a version without blocking the writer. Problems show as a toast. */
@@ -154,6 +194,22 @@ export function QuestionsTab({ id }: { id: string }) {
         ))}
       </div>
       <button className="btn g s" onClick={() => { save({ questions: [...q, blankQ()] }, 200); setSel(q.length); }}><Icon name="plus" size={14} />Add question</button>
+      {bulk ? (
+        <div className="bulk">
+          <b>Drafting {bulk.done + 1} of {bulk.total}</b>
+          <span className="note">{bulk.title}</span>
+          <div className="bar"><i style={{ width: `${Math.round((bulk.done / bulk.total) * 100)}%` }} /></div>
+          <span className="note">Keep this tab open and avoid editing until it finishes.</span>
+          <button className="linkbtn" onClick={() => { stopBulk.current = true; }}>Stop after this one</button>
+        </div>
+      ) : (() => {
+        const open = q.filter((x) => x.title?.trim() && !x.answer?.trim()).length;
+        return open > 1 ? (
+          <button className="btn s" onClick={draftAll} disabled={drafting} title="Draft every question that has no answer, picking library evidence where none is chosen">
+            <Icon name="spark" size={14} />{confirmAll ? `Click again to draft ${open}` : `Draft all ${open} open`}
+          </button>
+        ) : null;
+      })()}
       <details className="ai" open={!q.length}>
         <summary><Icon name="spark" size={15} />Extract questions with AI</summary>
         <UploadButton busy={busyEx} onFiles={extractFiles} />

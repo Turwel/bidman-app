@@ -1,6 +1,7 @@
 'use client';
 import { FINAL_CHECKS } from '@/lib/constants';
 import { useTender } from './useTender';
+import { SubmissionChecklist } from './SubmissionChecklist';
 
 export function SubmitTab({ id }: { id: string }) {
   const { t, save, ws } = useTender(id);
@@ -23,9 +24,11 @@ export function SubmitTab({ id }: { id: string }) {
   }
 
   return (
+    <>
+    <SubmissionChecklist id={id} />
     <div className="split">
       <div className="card">
-        <h2>Final checklist</h2>
+        <h2>Standard final checks</h2>
         {FINAL_CHECKS.map((c, i) => (
           <label key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--line)', color: 'var(--ink)', fontSize: 15, fontWeight: 600 }}>
             <input type="checkbox" checked={!!ch[i]} style={{ width: 22, height: 22, flex: 'none' }} onChange={(e) => save({ checks: { ...ch, [i]: e.target.checked } }, 300)} />
@@ -54,5 +57,6 @@ export function SubmitTab({ id }: { id: string }) {
         <button className="btn g mt" onClick={saveBest}>Save answers scoring 7+ to library</button>
       </div>
     </div>
+    </>
   );
 }

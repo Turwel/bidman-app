@@ -2,12 +2,18 @@
 import { useState } from 'react';
 import { tasksPct } from '@/lib/metrics';
 import { buildPlan } from '@/lib/plan';
+import { postJSON } from '@/lib/aiClient';
+import type { Task } from '@/lib/types';
+import { Icon } from '../Icon';
 import { fmtDate, rid, today } from '@/lib/utils';
 import { useTender } from './useTender';
 
 export function PlanTab({ id }: { id: string }) {
-  const { t, save, setItem, removeItem } = useTender(id);
+  const { t, save, setItem, removeItem, ws } = useTender(id);
   const [confirm, setConfirm] = useState(false);
+  const [confirmAi, setConfirmAi] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [warning, setWarning] = useState('');
   if (!t) return null;
   const k = t.tasks || [];
   const now = today().getTime();
@@ -22,15 +28,34 @@ export function PlanTab({ id }: { id: string }) {
     save({ tasks: buildPlan(t!.deadline) }, 200);
   }
 
+  /** Asks AI for a plan that fits this tender: its questions, open evidence and known dates. */
+  async function aiPlan() {
+    if (!t!.deadline) return ws.toast('Set the deadline on the Overview tab first');
+    if (k.length && !confirmAi) return setConfirmAi(true);
+    setConfirmAi(false);
+    setPlanning(true);
+    try {
+      const r = await postJSON<{ tasks: Task[]; warning: string }>('/api/ai/plan', { tenderId: id });
+      if (!r.tasks.length) ws.toast('AI returned no tasks. Try again.');
+      else { save({ tasks: r.tasks }, 200); ws.toast(`${r.tasks.length} tasks planned`); }
+      setWarning(r.warning || '');
+    } catch (e) {
+      ws.toast('AI error: ' + (e as Error).message);
+    }
+    setPlanning(false);
+  }
+
   return (
     <>
       <div className="card mb">
         <div className="row">
           <div><b>{tasksPct(k)}% of tasks done</b><div className="note">Working back from the deadline{t.deadline ? ' of ' + fmtDate(t.deadline) : ''}.</div></div>
-          <button className="btn g s right" onClick={generate}>{confirm ? 'Click again to replace the plan' : 'Build plan from deadline'}</button>
+          <button className="btn s right" onClick={aiPlan} disabled={planning}><Icon name="spark" size={15} />{planning ? 'Planning…' : confirmAi ? 'Click again to replace the plan' : 'Plan with AI'}</button>
+          <button className="btn g s" onClick={generate}>{confirm ? 'Click again to replace the plan' : 'Standard plan'}</button>
           <button className="btn g s" onClick={() => save({ tasks: [...k, { id: rid(), name: '', owner: '', start: '', end: '', done: false }] }, 200)}>＋ Add task</button>
         </div>
       </div>
+      {warning && <div className="card mb warnbox"><Icon name="alert" size={16} />{warning}</div>}
       <div className="card scroll">
         {k.length ? (
           <>
@@ -58,7 +83,7 @@ export function PlanTab({ id }: { id: string }) {
             <p className="note">The red line marks today.</p>
           </>
         ) : (
-          <div className="empty">No plan yet. Build one from the deadline in one click.</div>
+          <div className="empty">No plan yet. Plan with AI to fit this tender, or use the standard plan.</div>
         )}
       </div>
     </>

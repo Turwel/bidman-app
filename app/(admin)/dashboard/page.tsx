@@ -8,6 +8,7 @@ import { BOARD_COLUMNS, STAGE_NAME } from '@/lib/constants';
 import { bidScore, questionsPct } from '@/lib/metrics';
 import type { Tender } from '@/lib/types';
 import { daysTo, fmtDate, isLive, money } from '@/lib/utils';
+import { needsAttention, upkeep } from '@/lib/upkeep';
 
 const openItems = (t: Tender) => (t.compliance || []).filter((c) => c.status === 'todo' || c.status === 'flag').length;
 const flagged = (t: Tender) => (t.compliance || []).filter((c) => c.status === 'flag').length;
@@ -59,7 +60,7 @@ function greeting() {
 }
 
 export default function Dashboard() {
-  const { tenders, loaded, clientName } = useWorkspace();
+  const { tenders, loaded, clientName, library } = useWorkspace();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const all = Object.values(tenders);
@@ -161,6 +162,21 @@ export default function Dashboard() {
                 </ol>
               ) : <p className="note" style={{ margin: 0 }}>No deadlines in the next two weeks.</p>}
             </section>
+            {(() => {
+              const att = needsAttention(Object.values(library));
+              if (!att.length) return null;
+              return (
+                <section className="card mt">
+                  <h2>Library upkeep</h2>
+                  <ul className="upkeep">
+                    {att.slice(0, 5).map((x) => (
+                      <li key={x.id}><span className={`pill ${upkeep(x).level}`}>{upkeep(x).label}</span><span>{x.title}</span></li>
+                    ))}
+                  </ul>
+                  <Link className="linkbtn" href="/library">{att.length > 5 ? `See all ${att.length} in the library` : 'Open the library'}</Link>
+                </section>
+              );
+            })()}
           </aside>
         </div>
       ) : (

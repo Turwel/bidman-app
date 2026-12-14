@@ -1,0 +1,24 @@
+import type { LibraryItem } from './types';
+import { daysTo } from './utils';
+
+/** Items older than this since their last check are flagged for review. */
+export const REVIEW_MONTHS = 12;
+/** Certificates and insurance expiring within this many days are flagged. */
+export const EXPIRY_WARN_DAYS = 60;
+
+export type Upkeep = { level: 'x' | 'w' | ''; label: string };
+
+/** Whether a library item has expired, expires soon, or has not been checked for a year. */
+export function upkeep(x: LibraryItem): Upkeep {
+  const d = daysTo(x.expires_on);
+  if (d != null && d < 0) return { level: 'x', label: 'Expired ' + Math.abs(d) + (Math.abs(d) === 1 ? ' day' : ' days') + ' ago' };
+  if (d != null && d <= EXPIRY_WARN_DAYS) return { level: 'w', label: d === 0 ? 'Expires today' : 'Expires in ' + d + (d === 1 ? ' day' : ' days') };
+  const checked = x.reviewed_at || x.updated_at;
+  if (checked) {
+    const age = (Date.now() - new Date(checked).getTime()) / 864e5;
+    if (age > REVIEW_MONTHS * 30.4) return { level: 'w', label: 'Review due' };
+  }
+  return { level: '', label: '' };
+}
+
+export const needsAttention = (items: LibraryItem[]) => items.filter((x) => upkeep(x).level);

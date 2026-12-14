@@ -41,6 +41,16 @@ export interface Question {
   review: Review;
 }
 
+/** One thing to do or return for the submission, read from the tender documents. */
+export interface SubmitItem {
+  id: string;
+  group: string;
+  item: string;
+  detail: string;
+  source: string;
+  done: boolean;
+}
+
 export interface Tender {
   id: string;
   client_id: string | null;
@@ -63,6 +73,7 @@ export interface Tender {
   tasks: Task[];
   questions: Question[];
   checks: Record<string, boolean>;
+  submission_list?: SubmitItem[];
   result: '' | 'won' | 'lost';
   feedback: string;
   lessons: string;
@@ -91,6 +102,10 @@ export interface LibraryItem {
   body: string;
   /** Name of the document the item was split from, if any. */
   source?: string;
+  /** Expiry or renewal date for certificates, insurance and registrations (YYYY-MM-DD). */
+  expires_on?: string | null;
+  /** When the content was last checked as still true. */
+  reviewed_at?: string | null;
   updated_at: string;
 }
 

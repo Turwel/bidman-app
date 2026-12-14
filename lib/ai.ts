@@ -65,6 +65,45 @@ Decision note: ${t.decision_note || 'none'}
 Compliance flagged items: ${flagged}`;
   },
 
+  plan: (t: Tender, clientName: string, todayIso: string) => {
+    const qs = (t.questions || []).map((q) => `- ${q.title}${q.weight ? ` (${q.weight}%)` : ''}${q.status && q.status !== 'notstarted' ? ` [${q.status}]` : ''}`).join('\n') || 'none listed yet';
+    const open = (t.compliance || []).filter((c) => c.status !== 'ok' && c.status !== 'na').map((c) => `- ${c.req}${c.evidence ? ` (evidence: ${c.evidence})` : ''}`).slice(0, 40).join('\n') || 'none open';
+    return `You are a senior UK bid manager planning the response to this tender. Build a realistic task plan from today to the submission deadline. ${STYLE}
+Today: ${todayIso}
+Submission deadline: ${t.deadline}${t.deadline_time ? ' at ' + t.deadline_time : ''}
+
+${tenderContext(t, clientName)}
+
+Quality questions:
+${qs}
+
+Open compliance items and evidence to gather:
+${open}
+
+Rules:
+- Work back from the deadline. Plan to upload at least 2 working days before it; if the time is very short, say so in the task name and compress sensibly.
+- Use any dates in the notes, such as the clarification deadline, site visits or briefing events, as fixed points. Never invent dates that are not given; plan around what is known.
+- Include: kick-off and reading the pack, clarification questions, evidence requests to the bidding company (group the open compliance items into a few requests), storyboards, first drafts (group questions sensibly, heaviest weighted first), pricing and commercial review, a draft review gate, revisions, a final review and proofread gate, portal upload and submission.
+- Owners are roles: "Bid manager", "Bid writer", "Client", "Subject expert", "Finance", "Reviewer".
+- Between 8 and 18 tasks. Dates as YYYY-MM-DD, none before today or after the deadline, start on or before end.
+Return JSON: {"tasks":[{"name":"short task","owner":"role","start":"YYYY-MM-DD","end":"YYYY-MM-DD"}],"warning":"one sentence if the timeline is unrealistic, otherwise empty"}`;
+  },
+
+  submissionChecklist: (text: string) =>
+    `Read this UK tender document and build the submission checklist: every action the bidder must take, and every document it must return, for a valid and compliant submission. ${STYLE}
+Cover, when the document says so:
+- Documents and forms to return, such as the Form of Tender, pricing schedule, declarations, appendices, questionnaires, certificates and policies, with their names or numbers as written
+- Signatures, who must sign and in what form
+- Format rules: file types, file naming, page or word limits, font or size rules, one file per question, and so on
+- Portal and upload steps, the portal name, and anything that must be done before uploading, such as registering or expressing interest
+- The submission deadline and any other fixed deadlines, such as clarification questions, exactly as written
+- Things that lead to exclusion if missed
+Rules: one action per item; quote figures, names, dates and times exactly as written; do not include anything the document does not ask for; never guess.
+Group each item under one of: "Documents to return", "Signatures and declarations", "Format and limits", "Portal and deadlines", "Pricing".
+Return JSON: {"items":[{"group":"","item":"short action, starting with a verb","detail":"the exact rule or reference, such as section or appendix number"}]}
+
+${text.slice(0, 60000)}`,
+
   extractCompliance: (text: string) =>
     `Read this UK tender text and list every requirement a bidder must meet or provide: pass/fail items, mandatory certificates and accreditations, insurance levels, declarations, forms, registrations, formatting rules and word limits.
 Return JSON: {"items":[{"requirement":"short clear requirement with any figures","section":"section or question number if given","type":"Pass/fail|Scored|Declaration|Information","evidence":"what evidence is needed"}]}
@@ -87,10 +126,11 @@ For each item:
 - "title": short and specific, such as "ISO 9001 certificate" or "Case study: Leeds parks contract 2023"
 - "type": one of "answer" (a reusable narrative answer), "case study" (one named contract or project), "policy", "CV" (one person), "stat" (figures such as turnover, staff numbers, KPIs), "certificate" (accreditation, insurance or registration with any number, issuer and expiry date)
 - "tags": 3 to 6 comma separated topic words a bid writer would search for
+- "expires_on": for a certificate, accreditation, insurance or registration, its expiry or renewal date as YYYY-MM-DD when the document states it, otherwise null. Never guess it.
 - "body": the document's own content for that topic, kept faithful. Tidy formatting and remove repetition, but keep every fact, figure, name and date exactly as written. Never add, guess or improve facts. Under 600 words.
 Skip contents pages, cover pages, headers, footers and anything with no reusable content. At most 30 items.
 ${existing.length ? `The library already has items with these titles. Skip content that only repeats them:\n${existing.slice(0, 150).join('\n')}\n` : ''}${STYLE}
-Return JSON: {"items":[{"title":"","type":"","tags":"","body":""}]}
+Return JSON: {"items":[{"title":"","type":"","tags":"","expires_on":null,"body":""}]}
 
 ${text.slice(0, 60000)}`,
 
@@ -102,7 +142,9 @@ Do not invent weights or limits that are not in the text.
 ${text.slice(0, 60000)}`,
 
   draft: (t: Tender, clientName: string, q: Question, evidence: LibraryItem[]) => {
-    const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const expiry = (x: LibraryItem) => (x.expires_on ? (x.expires_on < todayIso ? ` (EXPIRED on ${x.expires_on}: do not present it as current, use a placeholder for the renewed details)` : ` (valid until ${x.expires_on})`) : '');
+    const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}${expiry(x)}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
     const lim = Number(q.limit) || 0;
     return `You are an expert UK bid writer. Write the answer to this tender quality question for the bidding company. ${STYLE}
 Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; after any sentence that relies on an evidence item, add that item's marker exactly as given, such as [E1], so the writer can check the source (markers do not count towards the word limit, and placeholders must never look like markers); ${lim ? `stay under ${Math.round(lim * 0.95)} words` : 'keep it concise'}. Output only the answer text.
