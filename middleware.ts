@@ -28,6 +28,9 @@ export async function middleware(request: NextRequest) {
   if (!user && !isPublic && !path.startsWith('/api')) {
     const login = request.nextUrl.clone();
     login.pathname = '/login';
+    login.search = '';
+    // Come back to the page asked for (such as a Groundlark import link) after signing in.
+    if (path !== '/') login.searchParams.set('next', path + request.nextUrl.search);
     return NextResponse.redirect(login);
   }
   return response;

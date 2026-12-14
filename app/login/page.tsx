@@ -19,7 +19,8 @@ export default function LoginPage() {
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setError(error.message);
-    router.replace('/');
+    const next = new URLSearchParams(window.location.search).get('next') || '/';
+    router.replace(/^\/(?![\/\\])/.test(next) ? next : '/');
     router.refresh();
   }
 
