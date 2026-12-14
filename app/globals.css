@@ -398,3 +398,8 @@ pre.out { white-space: pre-wrap; background: var(--chip); border-radius: 10px; p
 .improve input { flex: 1 1 200px; min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .proposal { border: 1.5px solid var(--acc); background: var(--accbg); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
 .proposal .txt { white-space: pre-wrap; background: var(--panel); border-radius: 8px; padding: 10px 12px; max-height: 320px; overflow: auto; font-size: 14px; line-height: 1.55; margin: 8px 0; }
+
+/* Groundlark inside BIDMAN: fills the main area */
+main:has(.gl-wrap) { padding: 0; max-width: none; }
+.gl-wrap { height: 100vh; }
+.gl-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
