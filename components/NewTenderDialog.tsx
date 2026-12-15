@@ -31,7 +31,7 @@ export function NewTenderDialog({ onClose, initial, heading = 'New tender', intr
       buyer: f.buyer,
       client_id: f.client_id || null,
       deadline: f.deadline || null,
-      deadline_time: f.deadline_time || '12:00',
+      deadline_time: f.deadline_time || '',
       value: Number(f.value) || 0,
       portal: f.portal,
       procedure: f.procedure,
@@ -58,7 +58,7 @@ export function NewTenderDialog({ onClose, initial, heading = 'New tender', intr
             </select>
           </div>
           <div><label>Deadline</label><input type="date" name="deadline" defaultValue={v.deadline || ''} /></div>
-          <div><label>Time</label><input type="time" name="deadline_time" defaultValue={v.deadline_time || '12:00'} /></div>
+          <div><label>Time</label><input type="time" name="deadline_time" defaultValue={v.deadline_time ?? '12:00'} /></div>
           <div><label>Estimated value (£)</label><input type="number" name="value" defaultValue={v.value || ''} /></div>
           <div><label>Portal / link</label><input name="portal" defaultValue={v.portal || ''} /></div>
           <div><label>Procedure</label><input name="procedure" placeholder="Open, competitive flexible…" defaultValue={v.procedure || ''} /></div>

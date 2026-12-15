@@ -403,3 +403,17 @@ pre.out { white-space: pre-wrap; background: var(--chip); border-radius: 10px; p
 main:has(.gl-wrap) { padding: 0; max-width: none; }
 .gl-wrap { height: 100vh; }
 .gl-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+
+/* Client opportunity profile and matches */
+.profile { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 14px; margin: 16px 0 0; }
+.profile legend { font-weight: 700; padding: 0 6px; }
+.profile .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.opp { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
+.opp:first-child { border-top: 0; }
+.opp .sc { font-size: 22px; font-weight: 800; color: var(--acc); text-align: center; line-height: 1; padding-top: 4px; }
+.opp .sc small { display: block; font-size: 11px; font-weight: 600; color: var(--mut); margin-top: 4px; }
+.opp h3 { margin: 0 0 2px; font-size: 15px; }
+.opp .why { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.opp .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
+.opp details { margin-top: 6px; font-size: 13px; }
+@media (max-width: 720px) { .opp { grid-template-columns: 48px minmax(0, 1fr); } .opp .acts { grid-column: 2; flex-direction: row; flex-wrap: wrap; } }

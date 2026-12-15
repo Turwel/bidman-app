@@ -109,6 +109,14 @@ export interface Client {
   name: string;
   contact_name: string;
   contact_email: string;
+  /** Opportunity profile, used to match Groundlark notices. */
+  sectors?: string[];
+  keywords?: string;
+  exclude?: string;
+  regions?: string;
+  min_value?: number;
+  max_value?: number;
+  dismissed?: string[];
   created_at: string;
 }
 

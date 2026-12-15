@@ -7,12 +7,18 @@ import { postJSON } from '@/lib/aiClient';
 import type { Client } from '@/lib/types';
 import { fmtDate, money } from '@/lib/utils';
 import { companyIncomplete } from '@/lib/company';
+import { ClientProfile, type Profile } from '@/components/ClientProfile';
+import { hasProfile } from '@/lib/match';
 
 function ClientForm({ initial, onDone }: { initial?: Client; onDone: () => void }) {
   const { saveClient } = useWorkspace();
   const [name, setName] = useState(initial?.name || '');
   const [contactName, setContactName] = useState(initial?.contact_name || '');
   const [email, setEmail] = useState(initial?.contact_email || '');
+  const [profile, setProfile] = useState<Profile>({
+    sectors: initial?.sectors || [], keywords: initial?.keywords || '', exclude: initial?.exclude || '',
+    regions: initial?.regions || '', min_value: initial?.min_value || 0, max_value: initial?.max_value || 0,
+  });
   return (
     <div className="card mb">
       <div className="f2">
@@ -20,8 +26,9 @@ function ClientForm({ initial, onDone }: { initial?: Client; onDone: () => void 
         <div><label>Contact name</label><input value={contactName} onChange={(e) => setContactName(e.target.value)} /></div>
         <div><label>Contact email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
       </div>
+      <ClientProfile value={profile} onChange={setProfile} />
       <div className="row mt">
-        <button className="btn" disabled={!name.trim()} onClick={async () => { await saveClient({ id: initial?.id, name: name.trim(), contact_name: contactName, contact_email: email }); onDone(); }}>Save client</button>
+        <button className="btn" disabled={!name.trim()} onClick={async () => { await saveClient({ id: initial?.id, name: name.trim(), contact_name: contactName, contact_email: email, ...profile }); onDone(); }}>Save client</button>
         <button className="btn g" onClick={onDone}>Cancel</button>
       </div>
     </div>
@@ -74,6 +81,7 @@ export default function ClientsPage() {
               <h2 style={{ margin: 0 }}>{c.name}</h2>
               <span className="pill">{items.length} tenders</span><span className="pill ok">{won} won</span><span className="pill">{lost} lost</span>
               <span className="note">{[c.contact_name, c.contact_email].filter(Boolean).join(' · ')}</span>
+              {hasProfile(c) ? <Link className="pill ok" href={`/opportunities?client=${c.id}`}>See matching tenders</Link> : <span className="pill w" title="Edit the client to add sectors or keywords">No opportunity profile</span>}
               <button className="btn g s right" onClick={() => setEditing(c)}>Edit</button>
               <button className="btn g s" onClick={() => { if (confirm !== c.id) return setConfirm(c.id); setConfirm(null); deleteClient(c.id); }}>{confirm === c.id ? 'Click again to delete' : 'Delete'}</button>
             </div>

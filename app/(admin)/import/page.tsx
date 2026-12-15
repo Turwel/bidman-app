@@ -20,6 +20,7 @@ export default function ImportPage({ searchParams }: { searchParams: Record<stri
     ref: one('ref'),
     place: one('place'),
     desc: one('desc'),
+    client: one('client'),
   };
   return <ImportNotice n={n} />;
 }

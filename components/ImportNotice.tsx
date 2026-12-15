@@ -5,6 +5,9 @@ import { useWorkspace } from './Workspace';
 import { NewTenderDialog } from './NewTenderDialog';
 import { fmtDate } from '@/lib/utils';
 
+/** Notice text sometimes carries escaped line breaks such as a literal \\r: turn them into real ones. */
+const tidy = (s: string) => s.replace(/\\r/g, '').replace(/\\n/g, '\n').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+
 export interface Incoming {
   title: string;
   buyer: string;
@@ -16,6 +19,8 @@ export interface Incoming {
   ref: string;
   place: string;
   desc: string;
+  /** Client to bid for, when the notice came from that client's matches. */
+  client?: string;
 }
 
 /** Shows a notice sent from Groundlark in the New tender form, or the tender it already became. */
@@ -55,20 +60,21 @@ export function ImportNotice({ n }: { n: Incoming }) {
     `Imported from Groundlark${n.source ? ' (' + n.source + ')' : ''}.`,
     n.ref && `Notice reference: ${n.ref}`,
     n.place && `Location: ${n.place}`,
-    n.desc && `\n${n.desc}`,
+    n.desc && `\n${tidy(n.desc)}`,
   ].filter(Boolean).join('\n');
 
   return (
     <NewTenderDialog
       onClose={close}
       heading="Add tender from Groundlark"
-      intro={<p className="note">Check the details and choose the client you are bidding for. Nothing is saved until you press Create tender.</p>}
+      intro={<p className="note">Check the details{n.client ? '' : ' and choose the client you are bidding for'}. Nothing is saved until you press Create tender.{n.deadline && !n.deadline_time ? ' The notice gives no deadline time: add it from the tender documents.' : ''}</p>}
       initial={{
         title: n.title,
         buyer: n.buyer,
         value: n.value,
         deadline: n.deadline || null,
         deadline_time: n.deadline_time,
+        client_id: n.client || null,
         portal: n.url,
         notes,
       }}
