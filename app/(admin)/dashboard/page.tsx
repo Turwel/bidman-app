@@ -9,6 +9,7 @@ import { bidScore, questionsPct } from '@/lib/metrics';
 import type { Tender } from '@/lib/types';
 import { daysTo, fmtDate, isLive, money } from '@/lib/utils';
 import { needsAttention, upkeep } from '@/lib/upkeep';
+import { ClientReplies } from '@/components/ClientReplies';
 
 const openItems = (t: Tender) => (t.compliance || []).filter((c) => c.status === 'todo' || c.status === 'flag').length;
 const flagged = (t: Tender) => (t.compliance || []).filter((c) => c.status === 'flag').length;
@@ -162,6 +163,7 @@ export default function Dashboard() {
                 </ol>
               ) : <p className="note" style={{ margin: 0 }}>No deadlines in the next two weeks.</p>}
             </section>
+            <ClientReplies />
             {(() => {
               const att = needsAttention(Object.values(library));
               if (!att.length) return null;

@@ -9,7 +9,10 @@ import { Ring } from '@/components/Icon';
 export const dynamic = 'force-dynamic';
 
 export default async function PortalHome() {
-  const { data, error } = await supabaseServer().rpc('client_tender_reports');
+  const sb = supabaseServer();
+  const { data, error } = await sb.rpc('client_tender_reports');
+  const { data: open } = await sb.from('client_requests').select('tender_id').eq('status', 'open');
+  const waiting = ((open as { tender_id: string }[]) || []).reduce<Record<string, number>>((m, x) => ({ ...m, [x.tender_id]: (m[x.tender_id] || 0) + 1 }), {});
   const reports = ((data as ClientReport[]) || []).sort((a, b) => (a.deadline || '9').localeCompare(b.deadline || '9'));
 
   return (
@@ -37,6 +40,7 @@ export default async function PortalHome() {
                 </span>
                 <Ring pct={questionsPct(r.questions)} size={64} stroke={8} label={`Answers ${questionsPct(r.questions)}% ready`} />
               </span>
+              {waiting[r.id] > 0 && <span className="pill w" style={{ alignSelf: 'flex-start' }}>{waiting[r.id]} {waiting[r.id] === 1 ? 'request' : 'requests'} waiting for you</span>}
               {live && open > 0 && <span className="pill x" style={{ alignSelf: 'flex-start' }}>{open} {open === 1 ? 'item' : 'items'} needed from you</span>}
             </Link>
           );

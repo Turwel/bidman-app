@@ -417,3 +417,13 @@ main:has(.gl-wrap) { padding: 0; max-width: none; }
 .opp .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
 .opp details { margin-top: 6px; font-size: 13px; }
 @media (max-width: 720px) { .opp { grid-template-columns: 48px minmax(0, 1fr); } .opp .acts { grid-column: 2; flex-direction: row; flex-wrap: wrap; } }
+
+/* Requests to clients (admin) and in the portal */
+.reqform { background: var(--bg); border-radius: 12px; padding: 14px 16px; }
+.reqlist { display: flex; flex-direction: column; gap: 10px; }
+.req { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.req.unread { border-color: var(--acc); box-shadow: inset 3px 0 0 var(--acc); }
+.req .reply { background: var(--bg); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+.req .shared { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.6; margin: 8px 0; }
+.req textarea { margin-top: 6px; }
+.portal-reqs { margin-bottom: 20px; }

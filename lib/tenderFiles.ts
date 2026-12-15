@@ -90,6 +90,9 @@ export async function deleteAllFiles(tenderId: string): Promise<void> {
   const sb = supabaseBrowser();
   const { data } = await sb.from('tender_files').select('path').eq('tender_id', tenderId);
   const paths = ((data as { path: string }[]) || []).map((x) => x.path);
+  // Files the client sent through portal requests.
+  const reqs = await sb.from('client_requests').select('files').eq('tender_id', tenderId);
+  for (const r of (reqs.data as { files: { path: string }[] }[]) || []) for (const f of r.files || []) if (!paths.includes(f.path)) paths.push(f.path);
   if (paths.length) await sb.storage.from(BUCKET).remove(paths);
 }
 

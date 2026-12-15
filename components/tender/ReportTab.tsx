@@ -2,6 +2,7 @@
 import { ReportView, reportText, toReport } from '../ReportView';
 import { downloadFile, slug } from '@/lib/utils';
 import { useTender } from './useTender';
+import { ClientRequests } from './ClientRequests';
 
 export function ReportTab({ id }: { id: string }) {
   const { t, ws } = useTender(id);
@@ -22,6 +23,7 @@ export function ReportTab({ id }: { id: string }) {
 
   return (
     <>
+      <ClientRequests id={id} />
       <div className="row mb">
         <p className="note" style={{ margin: 0, flex: 1 }}>
           This is what {client || 'your client'} sees in their portal. You can also send it as text or a file.

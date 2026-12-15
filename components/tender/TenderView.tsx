@@ -19,7 +19,7 @@ import { ReportTab } from './ReportTab';
 
 const TABS = [
   ['overview', 'Overview'], ['decide', 'Bid / No-bid'], ['compliance', 'Compliance'], ['clarify', 'Clarifications'], ['plan', 'Plan'],
-  ['questions', 'Questions'], ['review', 'Review'], ['submit', 'Submit & learn'], ['report', 'Client report'],
+  ['questions', 'Questions'], ['review', 'Review'], ['submit', 'Submit & learn'], ['report', 'Client'],
 ] as const;
 
 export function TenderView({ id }: { id: string }) {
