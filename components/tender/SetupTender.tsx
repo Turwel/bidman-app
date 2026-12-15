@@ -29,6 +29,23 @@ const isTemplate = (f: TenderFile) => /template|blank|\.xlsx?$/i.test(f.name);
 /** Main documents first, so the details come from the invitation rather than an annex. */
 const rank = (f: TenderFile) => (/invitation|\bitt\b|instruction|tender pack/i.test(f.name) ? 0 : /pric|schedule of works|template|\.xlsx?$/i.test(f.name) ? 2 : 1);
 const MAX_CLARIFY = 15;
+/** The main documents to read, in order of importance. */
+const mainFiles = (files: TenderFile[]) => files.filter((x) => !isTemplate(x)).sort((a, b) => rank(a) - rank(b));
+
+/**
+ * Takes up to `max` items in turns, one from each document at a time, so every document is heard
+ * and the first document (the invitation to tender) leads.
+ */
+export function fairShare<T extends { source: string }>(items: T[], max: number): T[] {
+  const groups = new Map<string, T[]>();
+  for (const x of items) groups.set(x.source, [...(groups.get(x.source) || []), x]);
+  const lists = Array.from(groups.values());
+  const out: T[] = [];
+  for (let i = 0; out.length < max && lists.some((l) => l.length > i); i++) {
+    for (const l of lists) if (l[i] && out.length < max) out.push(l[i]);
+  }
+  return out;
+}
 
 const DETAIL_KEYS: DetailKey[] = ['title', 'buyer', 'value', 'deadline', 'deadline_time', 'clarify_by', 'portal', 'procedure', 'weighting', 'contract_length'];
 const FACTS_HEAD = 'Key facts from the tender documents:';
@@ -69,7 +86,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       step('details', true, '', async () => {
         const found: Partial<Record<DetailKey, string | number>> = {};
         const facts: string[] = [];
-        for (const f of [...files].filter((x) => !isTemplate(x)).sort((a, b) => rank(a) - rank(b))) {
+        for (const f of mainFiles(files)) {
           try {
             const r = await postJSON<Found>('/api/ai/extract-details', { tenderId: id, fileId: f.id });
             for (const k of DETAIL_KEYS) {
@@ -86,7 +103,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       step('compliance', true, '', async () => { const r = await readStored<Req>('/api/ai/extract-compliance', 'items', files); notRead(r.skipped); return r.results; }),
       step('questions', true, '', async () => { const r = await readStored<Qn>('/api/ai/extract-questions', 'questions', files); notRead(r.skipped); return r.results; }),
       step('checklist', !(cur.submission_list || []).length, 'Already has a checklist', async () => { const r = await readStored<Sub>('/api/ai/submission-checklist', 'items', files); notRead(r.skipped); return r.results; }),
-      step('clarify', !(cur.clarifications || []).length, 'The clarification log already has items', async () => { const r = await readStored<Sug>('/api/ai/clarifications', 'items', files.filter((x) => !isTemplate(x)), { mode: 'suggest' }); notRead(r.skipped); return r.results; }),
+      step('clarify', !(cur.clarifications || []).length, 'The clarification log already has items', async () => { const r = await readStored<Sug>('/api/ai/clarifications', 'items', mainFiles(files), { mode: 'suggest' }); notRead(r.skipped); return r.results; }),
     ]);
 
     // Merge into the tender as it is now, so edits made meanwhile are kept.
@@ -119,7 +136,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       mark('checklist', 'done', fresh.length ? `${plural(fresh.length, 'check')} added` : 'No submission rules found');
     }
     if (sugs && !(now.clarifications || []).length) {
-      const fresh = dedupeSimilar(sugs, (x) => x.question, []).fresh.slice(0, MAX_CLARIFY);
+      const fresh = fairShare(dedupeSimilar(sugs, (x) => x.question, []).fresh, MAX_CLARIFY);
       if (fresh.length) patch.clarifications = fresh.map((x): Clarification => ({ id: rid(), question: x.question, answer: '', status: 'draft', ref: x.ref, asked_on: '', answered_on: '', links: [], source: 'Suggested by AI from ' + x.source }));
       mark('clarify', 'done', fresh.length ? `${plural(fresh.length, 'question')} to review before sending` : 'Nothing unclear found');
     }
