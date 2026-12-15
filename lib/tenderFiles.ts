@@ -125,6 +125,45 @@ export async function uploadAndRead<T>(url: string, key: string, tenderId: strin
   return { results: r.results, skipped: [...up.skipped, ...r.skipped], stored: up.stored };
 }
 
+const STOP = new Set('the and of at a an to for with in on by be must least all each any per from or as is are will our your their this that quality answer answers score scored word words limit question'.split(' '));
+const parts = (s: string) => {
+  const toks = String(s || '').toLowerCase().replace(/[£$€,]/g, '').split(/[^a-z0-9.%]+/).map((w) => w.replace(/^\.+|\.+$/g, '')).filter(Boolean);
+  // Percentages are left out of the figures: a weighting is often given in one line and not the other.
+  return { nums: new Set(toks.filter((w) => /\d/.test(w) && !w.endsWith('%'))), words: new Set(toks.filter((w) => !/\d/.test(w) && w.length > 2 && !STOP.has(w))) };
+};
+const within = (a: Set<string>, b: Set<string>) => { for (const x of a) if (!b.has(x)) return false; return true; };
+
+/**
+ * True when two lines say the same thing in different words, such as "Signed Form of Tender" and
+ * "Signed Form of Tender (Appendix A)". Lines with different figures, such as £5 million and £10 million, never match.
+ */
+export function similar(a: string, b: string): boolean {
+  if (norm(a) === norm(b)) return true;
+  const x = parts(a), y = parts(b);
+  const [small, big] = x.nums.size <= y.nums.size ? [x, y] : [y, x];
+  if (!within(small.nums, big.nums)) return false;
+  const n = Math.min(x.words.size, y.words.size);
+  if (!n) return false;
+  let hit = 0;
+  for (const w of x.words) if (y.words.has(w)) hit++;
+  // One shared word is enough only when it is a long, specific one or a figure ties the lines together.
+  if (n === 1) return hit === 1 && (small.nums.size > 0 || [...x.words].some((w) => w.length >= 8 && y.words.has(w)));
+  return hit / n >= 0.6;
+}
+
+/** Like dedupe, but also drops items that only reword one already there. */
+export function dedupeSimilar<T>(items: T[], key: (x: T) => string, existing: string[]): { fresh: T[]; dupes: number } {
+  const seen = [...existing];
+  const fresh: T[] = [];
+  for (const x of items) {
+    const k = key(x);
+    if (!norm(k) || seen.some((s) => similar(s, k))) continue;
+    seen.push(k);
+    fresh.push(x);
+  }
+  return { fresh, dupes: items.length - fresh.length };
+}
+
 /** Drops items already in `existing` or repeated within the list, compared by their words only. */
 export function dedupe<T>(items: T[], key: (x: T) => string, existing: string[]): { fresh: T[]; dupes: number } {
   const seen = new Set(existing.map(norm));

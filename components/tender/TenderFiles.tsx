@@ -7,6 +7,7 @@ import { fmtDate } from '@/lib/utils';
 import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
 import { useTender } from './useTender';
+import { SetupTender } from './SetupTender';
 
 type DetailKey = 'title' | 'buyer' | 'value' | 'deadline' | 'deadline_time' | 'clarify_by' | 'portal' | 'procedure' | 'weighting' | 'contract_length';
 type Found = { details: Partial<Record<DetailKey, string | number>>; facts: string[]; source: string };
@@ -135,6 +136,7 @@ export function TenderFiles({ id }: { id: string }) {
             </button>
             <span className="note">Uses the ticked files. You choose what to keep before anything changes.</span>
           </div>
+          <SetupTender id={id} files={chosen} />
         </>
       )}
       {rows && (rows.length > 0 || facts.list.length > 0) && (

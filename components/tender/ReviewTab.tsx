@@ -5,6 +5,7 @@ import { postJSON } from '@/lib/aiClient';
 import type { Review, Tender } from '@/lib/types';
 import { words } from '@/lib/utils';
 import { useTender } from './useTender';
+import { ConsistencyCheck } from './ConsistencyCheck';
 
 export function ReviewTab({ id }: { id: string }) {
   const { t, save, setItem, ws } = useTender(id);
@@ -22,7 +23,7 @@ export function ReviewTab({ id }: { id: string }) {
       const question = base[i];
       if (!question || !String(question.answer || '').trim()) continue;
       try {
-        results[i] = await postJSON<Review>('/api/ai/review', { question });
+        results[i] = await postJSON<Review>('/api/ai/review', { question, tenderId: id, buyer: t?.buyer || '' });
         // Save after each answer so progress shows, keeping earlier results in this batch.
         save({ questions: base.map((x, k) => (results[k] ? { ...x, review: results[k] } : x)) }, 200);
       } catch (e) {
@@ -42,6 +43,7 @@ export function ReviewTab({ id }: { id: string }) {
           <button className="btn s" disabled={busy.all || !q.length} onClick={() => score(q.map((_, i) => i), 'all')}>{busy.all ? 'Scoring…' : 'Score all answers with AI'}</button>
         </div>
       </div>
+      <ConsistencyCheck id={id} />
       <div className="card scroll">
         {q.length ? (
           <table>

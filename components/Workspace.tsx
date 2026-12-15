@@ -14,6 +14,8 @@ interface WorkspaceValue {
   sync: string;
   toast: (msg: string) => void;
   saveTender: (id: string, patch: Patch, delay?: number) => void;
+  /** Saves any waiting edits to this tender now and resolves once they are stored. */
+  whenSaved: (id: string) => Promise<void>;
   createTender: (data: Partial<Tender>) => Promise<string | null>;
   deleteTender: (id: string) => Promise<void>;
   saveLibrary: (item: Partial<LibraryItem> & { id?: string }) => Promise<void>;
@@ -99,6 +101,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timers.current[id]);
       timers.current[id] = setTimeout(() => flush(id), delay);
       setSync('Saving…');
+    },
+    [flush],
+  );
+
+  const whenSaved = useCallback(
+    async (id: string) => {
+      for (let i = 0; i < 150; i++) {
+        if (pending.current[id] && !writing.current[id]) { clearTimeout(timers.current[id]); await flush(id); }
+        if (!pending.current[id] && !writing.current[id]) return;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      throw new Error('The tender could not be saved. Check your connection.');
     },
     [flush],
   );
@@ -202,7 +216,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ tenders, clients, library, loaded, sync, toast, saveTender, createTender, deleteTender, saveLibrary, deleteLibrary, saveClient, deleteClient, clientName }}
+      value={{ tenders, clients, library, loaded, sync, toast, saveTender, whenSaved, createTender, deleteTender, saveLibrary, deleteLibrary, saveClient, deleteClient, clientName }}
     >
       {children}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}

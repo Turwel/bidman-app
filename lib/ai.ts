@@ -219,6 +219,29 @@ DEBRIEF:
 ${text.slice(0, 60000)}`;
   },
 
+  consistency: (t: Tender, clientName: string) => {
+    const answers = (t.questions || [])
+      .filter((q) => String(q.answer || '').trim())
+      .map((q, i) => `ANSWER ${i + 1}: ${q.title}\n${stripMarkers(q.answer).slice(0, 12000)}`)
+      .join('\n\n');
+    const clar = (t.clarifications || []).filter((c) => c.status === 'answered' && c.answer.trim()).map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join('\n');
+    return `You are a senior UK bid reviewer doing a consistency check on a whole tender response before it is submitted. Evaluators read every answer, and contradictions between answers cost marks and credibility. ${STYLE}
+Find:
+1. Contradictions between answers: different figures for the same thing (staff numbers, vehicles, response or attendance times, hours, KPIs, percentages, years of experience, turnover), different names for the same person, role, partner, site or system, different dates or timelines, and commitments that conflict.
+2. Answers that contradict the tender facts or the buyer's clarifications given below, such as a response time longer than the buyer requires.
+3. Placeholders in square brackets that are filled in one answer but still open in another for the same fact.
+Rules: report only real conflicts you can quote from the text; quote the exact words from each answer, under 25 words each; do not report differences in wording that mean the same thing; do not report missing content or quality points; if there are none, return an empty list; at most 15 issues, most serious first.
+Severity: "high" for a factual conflict an evaluator would notice or that breaks a buyer requirement; "medium" for a likely inconsistency worth checking.
+Return JSON: {"issues":[{"severity":"high|medium","topic":"short label, such as Response time","problem":"one sentence","quotes":[{"answer":answer number,"text":"exact words"}],"fix":"one sentence suggestion, without inventing the correct figure"}]}
+
+${tenderContext(t, clientName)}
+
+BUYER CLARIFICATIONS:
+${clar || 'none'}
+
+${answers}`;
+  },
+
   matchLibrary: (q: Question, items: LibraryItem[]) =>
     `You help a UK bid writer pick evidence. Rank the library items by how useful each would be as evidence for answering this tender question. Only include items that genuinely help; it is fine to return none.
 Return JSON: {"matches":[{"n":item number,"score":0 to 100,"reason":"under 15 words, British English, no em dashes"}]} with at most 5 matches, best first.
