@@ -22,6 +22,7 @@ const PATHS = {
   upload: <path d="M12 21V9M7 14l5-5 5 5M4 3h16" />,
   history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></>,
   file: <><path d="M14 3H6v18h12V7z" /><path d="M14 3v4h4" /></>,
+  bulb: <><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></>,
   logout: <><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></>,
 };
 

@@ -4,6 +4,7 @@ import { bidScore } from './metrics';
 import type { LibraryItem, Question, Tender } from './types';
 import { answeredFor } from './clarify';
 import { stripMarkers, words } from './utils';
+import { TOPICS } from './lessons';
 
 export const MODEL_DRAFT = process.env.ANTHROPIC_MODEL_DRAFT || 'claude-sonnet-5-5';
 export const MODEL_FAST = process.env.ANTHROPIC_MODEL_FAST || 'claude-haiku-4-5-20251001';
@@ -144,14 +145,14 @@ Do not invent weights or limits that are not in the text.
 
 ${text.slice(0, 60000)}`,
 
-  draft: (t: Tender, clientName: string, q: Question, evidence: LibraryItem[]) => {
+  draft: (t: Tender, clientName: string, q: Question, evidence: LibraryItem[], lessons = '') => {
     const todayIso = new Date().toISOString().slice(0, 10);
     const expiry = (x: LibraryItem) => (x.expires_on ? (x.expires_on < todayIso ? ` (EXPIRED on ${x.expires_on}: do not present it as current, use a placeholder for the renewed details)` : ` (valid until ${x.expires_on})`) : '');
     const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}${expiry(x)}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
     const lim = Number(q.limit) || 0;
     const clar = answeredFor(t, q.id).map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join('\n');
     return `You are an expert UK bid writer. Write the answer to this tender quality question for the bidding company. ${STYLE}
-Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; after any sentence that relies on an evidence item, add that item's marker exactly as given, such as [E1], so the writer can check the source (markers do not count towards the word limit, and placeholders must never look like markers); ${lim ? `stay under ${Math.round(lim * 0.95)} words` : 'keep it concise'}. Output only the answer text.
+Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; after any sentence that relies on an evidence item, add that item's marker exactly as given, such as [E1], so the writer can check the source (markers do not count towards the word limit, and placeholders must never look like markers); ${lim ? `stay under ${Math.round(lim * 0.95)} words; the limit is strict, headings and placeholders count as words, so cover the criteria in fewer, tighter points rather than going over` : 'keep it concise'}. Output only the answer text.
 
 ${tenderContext(t, clientName)}
 
@@ -162,6 +163,9 @@ FACTS AND NOTES: ${q.facts || 'none'}
 
 BUYER CLARIFICATIONS (official answers from the buyer; where they differ from the tender documents or the notes, follow the clarification):
 ${clar || 'none'}
+
+LESSONS FROM PAST DEBRIEFS (how evaluators marked earlier bids; apply the ones that fit this question, such as avoiding what lost marks; they are guidance on approach only, never facts about the bidding company, and must not be mentioned in the answer):
+${lessons || 'none'}
 
 EVIDENCE FROM LIBRARY:
 ${ev || 'none selected'}`;
@@ -195,6 +199,26 @@ Return JSON: {"items":[{"ref":"number or empty","question":"","answer":"","date"
 
 ${text.slice(0, 60000)}`,
 
+  debrief: (t: Tender, text: string) => {
+    const qs = (t.questions || []).map((q, i) => `${i + 1}. ${q.title}${q.weight ? ` (${q.weight}%)` : ''}`).join('\n') || 'none listed';
+    return `You are a senior UK bid manager reading a buyer's debrief (feedback letter or evaluation summary) for a tender the bidder took part in. Record the scores and the lessons for future bids. ${STYLE}
+Rules:
+- Use only what the debrief says. Never guess a score, a result or a comment. Use null or an empty string when it is not given.
+- Scores: copy them exactly as given, such as "36/50" or "72%". For each quality question the debrief scores, give the number of our question from the list below, the score and the maximum as numbers, and the evaluator's comment in a sentence or two, faithful to the text.
+- Lessons: from the evaluator's comments, write between 2 and 10 short, reusable lessons a bid writer can apply to a different tender, such as "Give social value targets with numbers, dates and how they will be reported". Say whether each is a strength (scored well, repeat it) or a weakness (lost marks, fix it). Do not name the buyer or the bidder in the lesson. Pick a topic for each from: ${TOPICS.join(', ')}.
+- Winner: if the debrief gives the winning bidder's scores, copy them.
+Return JSON: {"result":"won|lost|","quality_score":"","price_score":"","winner_quality":"","winner_price":"","summary":"the buyer's overall feedback in under 80 words","questions":[{"n":number,"score":number,"max":number,"comment":""}],"lessons":[{"topic":"","kind":"strength|weakness","text":"","n":question number or null}]}
+
+Tender: ${t.title}
+Buyer: ${t.buyer}
+
+OUR QUALITY QUESTIONS:
+${qs}
+
+DEBRIEF:
+${text.slice(0, 60000)}`;
+  },
+
   matchLibrary: (q: Question, items: LibraryItem[]) =>
     `You help a UK bid writer pick evidence. Rank the library items by how useful each would be as evidence for answering this tender question. Only include items that genuinely help; it is fine to return none.
 Return JSON: {"matches":[{"n":item number,"score":0 to 100,"reason":"under 15 words, British English, no em dashes"}]} with at most 5 matches, best first.
@@ -206,9 +230,11 @@ WIN THEMES: ${q.themes || 'none given'}
 LIBRARY ITEMS:
 ${items.map((x, i) => `${i + 1}. [${x.type}] ${x.title}${x.tags ? ' (tags: ' + x.tags + ')' : ''}: ${String(x.body).replace(/\s+/g, ' ').slice(0, 500)}`).join('\n')}`,
 
-  review: (q: Question) =>
+  review: (q: Question, lessons = '') =>
     `Act as a strict UK public sector tender evaluator. Score this answer 0 to 10 against the question and criteria, where 10 is excellent with full evidence, 7 good, 5 adequate, 3 weak. ${STYLE}
-Return JSON: {"score":number,"strengths":["max 3 short points"],"gaps":["max 3 short, specific fixes"]}
+${lessons ? `Evaluators marked this bidder's earlier bids down for the points below. If this answer repeats one of those weaknesses, score it accordingly and name it in the gaps, starting with "Past debrief:".
+${lessons}
+` : ''}Return JSON: {"score":number,"strengths":["max 3 short points"],"gaps":["max 3 short, specific fixes"]}
 
 QUESTION: ${q.title}
 CRITERIA: ${q.criteria || 'not given'}

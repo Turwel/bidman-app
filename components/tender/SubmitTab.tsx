@@ -2,6 +2,7 @@
 import { FINAL_CHECKS } from '@/lib/constants';
 import { useTender } from './useTender';
 import { SubmissionChecklist } from './SubmissionChecklist';
+import { DebriefPanel } from './DebriefPanel';
 
 export function SubmitTab({ id }: { id: string }) {
   const { t, save, ws } = useTender(id);
@@ -53,10 +54,11 @@ export function SubmitTab({ id }: { id: string }) {
           <div><label>Price score received</label><input value={t.price_score || ''} onChange={(e) => save({ price_score: e.target.value })} /></div>
         </div>
         <div className="mt"><label>Buyer feedback</label><textarea rows={4} value={t.feedback || ''} onChange={(e) => save({ feedback: e.target.value })} /></div>
-        <div className="mt"><label>Lessons for next time</label><textarea rows={4} value={t.lessons || ''} onChange={(e) => save({ lessons: e.target.value })} /></div>
+        <div className="mt"><label>Other notes for next time</label><textarea rows={4} value={t.lessons || ''} onChange={(e) => save({ lessons: e.target.value })} /></div>
         <button className="btn g mt" onClick={saveBest}>Save answers scoring 7+ to library</button>
       </div>
     </div>
+    <DebriefPanel id={id} />
     </>
   );
 }

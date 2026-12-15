@@ -35,6 +35,7 @@ export function Sidebar({ email }: { email: string }) {
       {nav('/library', 'Bid library', 'library')}
       {nav('/clients', 'Clients', 'clients')}
       {nav('/reports', 'Win and loss', 'trophy')}
+      {nav('/lessons', 'Lessons learned', 'bulb')}
       {nav('/opportunities', 'Opportunities', 'search')}
       {nav('/groundlark', 'Groundlark', 'map')}
       <button className="nav" onClick={() => setOpen(true)}><Icon name="plus" />New tender</button>

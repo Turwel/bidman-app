@@ -1,4 +1,5 @@
-import { adminRoute, fail, loadTender } from '@/lib/api';
+import { adminRoute, fail, loadLessons, loadTender } from '@/lib/api';
+import { lessonLines } from '@/lib/lessons';
 import { anthropic, MODEL_DRAFT, prompts } from '@/lib/ai';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { LibraryItem, Question } from '@/lib/types';
@@ -20,11 +21,13 @@ export const POST = adminRoute(async (req) => {
     evidence = question.evidence.map((id) => byId.get(id)).filter((x): x is LibraryItem => !!x);
   }
 
+  const lessons = lessonLines(await loadLessons(tender, `${question.title} ${question.criteria}`, 8).catch(() => []));
+
   const stream = await anthropic().messages.create({
     model: MODEL_DRAFT,
     max_tokens: 4000,
     stream: true,
-    messages: [{ role: 'user', content: prompts.draft(tender, clientName, question, evidence) }],
+    messages: [{ role: 'user', content: prompts.draft(tender, clientName, question, evidence, lessons) }],
   });
 
   const encoder = new TextEncoder();

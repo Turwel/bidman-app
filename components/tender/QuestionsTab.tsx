@@ -6,6 +6,7 @@ import { questionsPct } from '@/lib/metrics';
 import type { Question } from '@/lib/types';
 import { MARKER, rid, stripMarkers, words } from '@/lib/utils';
 import { useTender } from './useTender';
+import { LessonsCard } from './LessonsCard';
 import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
 import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
@@ -207,7 +208,7 @@ export function QuestionsTab({ id }: { id: string }) {
     if (!cur?.answer?.trim()) return ws.toast('Write or draft an answer first');
     setChecking(true);
     try {
-      const r = await postJSON<Review>('/api/ai/review', { question: cur });
+      const r = await postJSON<Review>('/api/ai/review', { question: cur, tenderId: id, buyer: t?.buyer || '' });
       setItem('questions', si, 'review', r, 300);
     } catch (e) {
       ws.toast('AI error: ' + (e as Error).message);
@@ -384,6 +385,7 @@ export function QuestionsTab({ id }: { id: string }) {
             <button className="linkbtn" onClick={() => router.replace(`/tenders/${id}?tab=clarify`, { scroll: false })}>Open the clarification log</button>
           </section>
         )}
+        <LessonsCard id={id} about={`${cur.title} ${cur.criteria}`} max={4} title="Lessons for this question" />
         <section className="card">
           <div className="row"><h3 style={{ margin: 0 }}>Answer check</h3>{hasReview && <span className="score right">{Number(rv.score) * 10}</span>}</div>
           <p className="note" style={{ margin: '4px 0 10px' }}>How well the answer meets the buyer&apos;s criteria, scored as a strict evaluator would.</p>

@@ -427,3 +427,24 @@ main:has(.gl-wrap) { padding: 0; max-width: none; }
 .req .shared { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.6; margin: 8px 0; }
 .req textarea { margin-top: 6px; }
 .portal-reqs { margin-bottom: 20px; }
+
+/* Lessons learned */
+.tablewrap { overflow-x: auto; }
+.dbq td { vertical-align: top; }
+.dbq td:first-child { min-width: 200px; font-weight: 600; }
+.dbq input { width: 70px; }
+.dbq textarea { min-width: 240px; }
+.lessonlist { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.lesson { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+.lesson select { width: auto; }
+.lesson .grow { min-width: 240px; }
+.lesson.off, .pastl li.off { opacity: .55; }
+.pastl { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.pastl.big li { border-top: 1px solid var(--line); padding-top: 12px; }
+.pastl.big li:first-child { border-top: 0; padding-top: 0; }
+.pastl.big p { margin: 6px 0; font-size: 15px; }
+.topics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.topics li { display: flex; justify-content: space-between; gap: 8px; }
+.topics .linkbtn.on { font-weight: 700; color: var(--ink); }
+.inlinecheck { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--ink); white-space: nowrap; }
+.inlinecheck input { width: 16px; height: 16px; margin: 0; }

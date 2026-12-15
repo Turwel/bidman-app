@@ -39,6 +39,10 @@ export interface Question {
   evidence: string[];
   answer: string;
   review: Review;
+  /** The buyer's score after the result, out of buyer_max, and their comment. */
+  buyer_score?: number | '';
+  buyer_max?: number | '';
+  buyer_comment?: string;
 }
 
 /** One thing to do or return for the submission, read from the tender documents. */
@@ -49,6 +53,27 @@ export interface SubmitItem {
   detail: string;
   source: string;
   done: boolean;
+}
+
+/** Something learned from a debrief: what scored well or lost marks. */
+export interface Lesson {
+  id: string;
+  topic: string;
+  kind: 'strength' | 'weakness';
+  text: string;
+  /** Title of the question it came from, if any. */
+  question: string;
+  /** Retired lessons stay on record but are no longer used in drafts. */
+  status: 'active' | 'retired';
+  created_on: string;
+}
+
+export interface Debrief {
+  winner_quality?: string;
+  winner_price?: string;
+  /** Name of the debrief document read by AI. */
+  source?: string;
+  lessons?: Lesson[];
 }
 
 export type ClarStatus = 'draft' | 'asked' | 'answered';
@@ -97,6 +122,7 @@ export interface Tender {
   result: '' | 'won' | 'lost';
   feedback: string;
   lessons: string;
+  debrief?: Debrief;
   quality_score: string;
   price_score: string;
   submitted_at: string;

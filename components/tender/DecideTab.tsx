@@ -4,6 +4,7 @@ import { CRITERIA } from '@/lib/constants';
 import { bidScore, verdict } from '@/lib/metrics';
 import { postJSON } from '@/lib/aiClient';
 import { useTender } from './useTender';
+import { LessonsCard } from './LessonsCard';
 
 export function DecideTab({ id }: { id: string }) {
   const { t, save, ws } = useTender(id);
@@ -64,6 +65,7 @@ export function DecideTab({ id }: { id: string }) {
           <button className="btn s" onClick={advice} disabled={busy}>{busy ? 'Thinking…' : 'Get advice'}</button>
           {t.ai_advice && <pre className="out">{t.ai_advice}</pre>}
         </div>
+        <LessonsCard id={id} max={6} />
       </div>
     </div>
   );
