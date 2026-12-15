@@ -3,7 +3,7 @@ import { completeJSON, MODEL_DRAFT, prompts } from '@/lib/ai';
 import { rid } from '@/lib/utils';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 type Raw = { name?: unknown; owner?: unknown; start?: unknown; end?: unknown };
 const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');

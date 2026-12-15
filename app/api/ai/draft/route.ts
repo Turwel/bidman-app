@@ -5,7 +5,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import type { LibraryItem, Question } from '@/lib/types';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /** Streams the drafted answer back as plain text. The page saves it when the stream ends. */
 export const POST = adminRoute(async (req) => {
@@ -25,9 +25,12 @@ export const POST = adminRoute(async (req) => {
 
   const stream = await anthropic().messages.create({
     model: MODEL_DRAFT,
-    max_tokens: 4000,
+    // Room for the model's thinking as well as the answer, so long answers are not cut off.
+    max_tokens: 16000,
     stream: true,
     messages: [{ role: 'user', content: prompts.draft(tender, clientName, question, evidence, lessons) }],
+    // output_config is newer than this SDK's types; the API reads it from the body.
+    ...({ output_config: { effort: 'high' } } as object),
   });
 
   const encoder = new TextEncoder();
@@ -37,6 +40,9 @@ export const POST = adminRoute(async (req) => {
         for await (const ev of stream) {
           if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') {
             controller.enqueue(encoder.encode(ev.delta.text));
+          }
+          if (ev.type === 'message_delta' && ev.delta.stop_reason === 'max_tokens') {
+            controller.enqueue(encoder.encode('\n\n[Drafting stopped: the answer reached its length limit]'));
           }
         }
       } catch (e) {

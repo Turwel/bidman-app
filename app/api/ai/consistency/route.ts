@@ -2,7 +2,7 @@ import { adminRoute, fail, json, loadTender } from '@/lib/api';
 import { completeJSON, MODEL_DRAFT, prompts } from '@/lib/ai';
 
 export const runtime = 'nodejs';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 type Raw = { issues?: { severity?: unknown; topic?: unknown; problem?: unknown; fix?: unknown; quotes?: { answer?: unknown; text?: unknown }[] }[] };
 const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -14,7 +14,7 @@ export const POST = adminRoute(async (req) => {
   const { tender, clientName } = await loadTender(tenderId);
   const answered = (tender.questions || []).filter((q) => String(q.answer || '').trim());
   if (answered.length < 2) return fail('At least two answers are needed to compare');
-  const r = await completeJSON<Raw>(prompts.consistency(tender, clientName), MODEL_DRAFT, 6000);
+  const r = await completeJSON<Raw>(prompts.consistency(tender, clientName), MODEL_DRAFT, 6000, [], 'high');
   const issues = (r.issues || [])
     .map((x) => ({
       severity: str(x.severity) === 'high' ? 'high' : 'medium',

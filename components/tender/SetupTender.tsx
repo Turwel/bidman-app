@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { postJSON } from '@/lib/aiClient';
-import { dedupeSimilar, readStored, type TenderFile } from '@/lib/tenderFiles';
+import { dedupeSimilar, readStored, sameQuestion, type TenderFile } from '@/lib/tenderFiles';
 import type { Clarification, ComplianceItem, Question, SubmitItem, Task, Tender } from '@/lib/types';
 import { rid } from '@/lib/utils';
 import { Icon } from '../Icon';
@@ -24,6 +24,12 @@ const STEPS: [StepKey, string][] = [
   ['clarify', 'Clarification questions to consider'],
   ['plan', 'Task plan to the deadline'],
 ];
+/** Blank templates and price sheets hold no facts about the tender and only add noise. */
+const isTemplate = (f: TenderFile) => /template|blank|\.xlsx?$/i.test(f.name);
+/** Main documents first, so the details come from the invitation rather than an annex. */
+const rank = (f: TenderFile) => (/invitation|\bitt\b|instruction|tender pack/i.test(f.name) ? 0 : /pric|schedule of works|template|\.xlsx?$/i.test(f.name) ? 2 : 1);
+const MAX_CLARIFY = 15;
+
 const DETAIL_KEYS: DetailKey[] = ['title', 'buyer', 'value', 'deadline', 'deadline_time', 'clarify_by', 'portal', 'procedure', 'weighting', 'contract_length'];
 const FACTS_HEAD = 'Key facts from the tender documents:';
 const empty = (v: unknown) => v === null || v === undefined || v === '' || v === 0;
@@ -63,10 +69,15 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       step('details', true, '', async () => {
         const found: Partial<Record<DetailKey, string | number>> = {};
         const facts: string[] = [];
-        for (const f of files) {
+        for (const f of [...files].filter((x) => !isTemplate(x)).sort((a, b) => rank(a) - rank(b))) {
           try {
             const r = await postJSON<Found>('/api/ai/extract-details', { tenderId: id, fileId: f.id });
-            for (const k of DETAIL_KEYS) if (empty(found[k]) && !empty(r.details[k])) found[k] = r.details[k]!;
+            for (const k of DETAIL_KEYS) {
+              const v = r.details[k];
+              // A contract value under £1,000 is a misread figure (a page or lot number), not the value.
+              if (k === 'value' && !(Number(v) >= 1000)) continue;
+              if (empty(found[k]) && !empty(v)) found[k] = v!;
+            }
             for (const x of r.facts || []) if (!facts.includes(x)) facts.push(x);
           } catch (e) { notRead([`${f.name}: ${(e as Error).message}`]); }
         }
@@ -75,7 +86,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       step('compliance', true, '', async () => { const r = await readStored<Req>('/api/ai/extract-compliance', 'items', files); notRead(r.skipped); return r.results; }),
       step('questions', true, '', async () => { const r = await readStored<Qn>('/api/ai/extract-questions', 'questions', files); notRead(r.skipped); return r.results; }),
       step('checklist', !(cur.submission_list || []).length, 'Already has a checklist', async () => { const r = await readStored<Sub>('/api/ai/submission-checklist', 'items', files); notRead(r.skipped); return r.results; }),
-      step('clarify', !(cur.clarifications || []).length, 'The clarification log already has items', async () => { const r = await readStored<Sug>('/api/ai/clarifications', 'items', files, { mode: 'suggest' }); notRead(r.skipped); return r.results; }),
+      step('clarify', !(cur.clarifications || []).length, 'The clarification log already has items', async () => { const r = await readStored<Sug>('/api/ai/clarifications', 'items', files.filter((x) => !isTemplate(x)), { mode: 'suggest' }); notRead(r.skipped); return r.results; }),
     ]);
 
     // Merge into the tender as it is now, so edits made meanwhile are kept.
@@ -98,7 +109,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       mark('compliance', 'done', fresh.length ? `${plural(fresh.length, 'requirement')} added` : 'Nothing new found');
     }
     if (qs) {
-      const { fresh } = dedupeSimilar(qs, (x) => x.title, (now.questions || []).map((x) => x.title));
+      const { fresh } = dedupeSimilar(qs, (x) => x.title, (now.questions || []).map((x) => x.title), sameQuestion);
       if (fresh.length) patch.questions = [...(now.questions || []), ...fresh.map((x): Question => ({ id: rid(), title: x.title, weight: x.weight ?? '', limit: x.limit ?? '', status: 'notstarted', criteria: x.criteria || '', themes: '', facts: '', evidence: [], answer: '', review: {} }))];
       mark('questions', 'done', fresh.length ? `${plural(fresh.length, 'question')} added` : 'Nothing new found');
     }
@@ -108,7 +119,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
       mark('checklist', 'done', fresh.length ? `${plural(fresh.length, 'check')} added` : 'No submission rules found');
     }
     if (sugs && !(now.clarifications || []).length) {
-      const { fresh } = dedupeSimilar(sugs, (x) => x.question, []);
+      const fresh = dedupeSimilar(sugs, (x) => x.question, []).fresh.slice(0, MAX_CLARIFY);
       if (fresh.length) patch.clarifications = fresh.map((x): Clarification => ({ id: rid(), question: x.question, answer: '', status: 'draft', ref: x.ref, asked_on: '', answered_on: '', links: [], source: 'Suggested by AI from ' + x.source }));
       mark('clarify', 'done', fresh.length ? `${plural(fresh.length, 'question')} to review before sending` : 'Nothing unclear found');
     }

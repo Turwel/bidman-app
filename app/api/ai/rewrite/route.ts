@@ -4,7 +4,7 @@ import type { Question } from '@/lib/types';
 import { stripMarkers, words } from '@/lib/utils';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export type RewriteMode = 'shorten' | 'fit' | 'persuasive' | 'criteria' | 'proofread' | 'custom';
 
@@ -27,6 +27,6 @@ export const POST = adminRoute(async (req) => {
   // Outside "fit", keep whole answers within the word limit.
   const lim = Number(question.limit) || 0;
   const cap = whole && lim && mode !== 'fit' ? ` The answer has a word limit of ${lim}: the result must stay under ${Math.round(lim * 0.95)} words, not counting source markers.` : '';
-  const out = await complete(prompts.rewrite(question, text, how[mode] + cap, !!whole), MODEL_DRAFT, 4000);
+  const out = await complete(prompts.rewrite(question, text, how[mode] + cap, !!whole), MODEL_DRAFT, 4000, [], 'high');
   return json({ text: out });
 });

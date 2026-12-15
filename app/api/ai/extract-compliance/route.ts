@@ -5,7 +5,7 @@ import { completeJSON, MODEL_FAST, prompts } from '@/lib/ai';
 type Item = { requirement?: string; section?: string; type?: string; evidence?: string };
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const POST = adminRoute(async (req) => {
   const src = await sourceFrom(await req.json());

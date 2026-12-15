@@ -3,7 +3,7 @@ import { completeJSON, MODEL_DRAFT, MODEL_FAST, prompts } from '@/lib/ai';
 import { sourceFrom } from '@/lib/fileSource';
 
 export const runtime = 'nodejs';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isoDate = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? str(v) : '');

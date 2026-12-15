@@ -151,13 +151,24 @@ export function similar(a: string, b: string): boolean {
   return hit / n >= 0.6;
 }
 
+/**
+ * For quality question titles: "Question 1 - Cemetery case scenario" and "Technical Question 1: Cemetery"
+ * are the same question when they carry the same number and share a specific word.
+ */
+export function sameQuestion(a: string, b: string): boolean {
+  if (similar(a, b)) return true;
+  const x = parts(a), y = parts(b);
+  if (!x.nums.size || x.nums.size !== y.nums.size || !within(x.nums, y.nums)) return false;
+  return [...x.words].some((w) => w.length >= 6 && y.words.has(w));
+}
+
 /** Like dedupe, but also drops items that only reword one already there. */
-export function dedupeSimilar<T>(items: T[], key: (x: T) => string, existing: string[]): { fresh: T[]; dupes: number } {
+export function dedupeSimilar<T>(items: T[], key: (x: T) => string, existing: string[], same: (a: string, b: string) => boolean = similar): { fresh: T[]; dupes: number } {
   const seen = [...existing];
   const fresh: T[] = [];
   for (const x of items) {
     const k = key(x);
-    if (!norm(k) || seen.some((s) => similar(s, k))) continue;
+    if (!norm(k) || seen.some((s) => same(s, k))) continue;
     seen.push(k);
     fresh.push(x);
   }

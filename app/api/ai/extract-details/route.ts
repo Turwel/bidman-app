@@ -3,7 +3,7 @@ import { completeJSON, MODEL_FAST, prompts } from '@/lib/ai';
 import { sourceFrom } from '@/lib/fileSource';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 type Raw = Record<string, unknown> & { facts?: unknown };
 

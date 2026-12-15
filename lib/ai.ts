@@ -19,25 +19,73 @@ export function anthropic() {
 /** Documents sent before the prompt (PDF by link, or plain text). The model reads them directly, tables included. */
 export type Docs = Anthropic.Messages.DocumentBlockParam[];
 
-export async function complete(prompt: string, model = MODEL_FAST, maxTokens = 2000, docs: Docs = []): Promise<string> {
+export type Effort = 'low' | 'medium' | 'high';
+
+/** Current models think before answering, and that thinking counts towards max_tokens. Older Haiku 4.5 does not. */
+const thinks = (model: string) => !/haiku-4|claude-3/.test(model);
+
+/**
+ * One request. `maxTokens` is the room for the answer itself: thinking models get extra room on top,
+ * so their reasoning cannot crowd out the reply. `effort` sets how hard they think (lower is faster).
+ * The total stays under 20,000 so a non-streaming request is allowed by the SDK.
+ */
+async function ask(prompt: string, model: string, maxTokens: number, docs: Docs, effort?: Effort) {
+  const extra = thinks(model) ? { output_config: { effort: effort || 'medium' } } : {};
   const res = await anthropic().messages.create({
     model,
-    max_tokens: maxTokens,
+    max_tokens: Math.min(thinks(model) ? maxTokens + 8000 : maxTokens, 20000),
     messages: [{
       role: 'user',
       content: docs.length ? [...docs, { type: 'text', text: prompt }] : prompt,
     }],
+    // output_config is newer than this SDK's types; the API reads it from the body.
+    ...(extra as object),
   });
-  return res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim();
+  if ((res.stop_reason as string) === 'refusal') throw new Error('The AI declined this request');
+  return { text: res.content.map((b) => (b.type === 'text' ? b.text : '')).join('').trim(), cut: res.stop_reason === 'max_tokens' };
 }
 
-/** Asks for JSON and parses the first JSON object in the reply. */
-export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTokens = 4000, docs: Docs = []): Promise<T> {
-  const text = await complete(prompt + '\n\nReply with the JSON object only, no other text.', model, maxTokens, docs);
+export async function complete(prompt: string, model = MODEL_FAST, maxTokens = 2000, docs: Docs = [], effort?: Effort): Promise<string> {
+  return (await ask(prompt, model, maxTokens, docs, effort)).text;
+}
+
+/**
+ * Parses JSON that was cut off part way: keeps every complete item of the lists and closes what is open.
+ * Returns null when nothing complete can be kept.
+ */
+export function salvageJSON(text: string): unknown {
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  const stack: string[] = [];
+  let inStr = false, esc = false, safe = -1, safeStack: string[] = [];
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{' || c === '[') stack.push(c);
+    else if (c === '}' || c === ']') {
+      stack.pop();
+      if (!stack.length) { try { return JSON.parse(text.slice(start, i + 1)); } catch { return null; } }
+      // A finished item inside a list: a safe place to cut.
+      if (stack[stack.length - 1] === '[') { safe = i + 1; safeStack = [...stack]; }
+    }
+  }
+  if (safe < 0) return null;
+  const close = safeStack.reverse().map((b) => (b === '[' ? ']' : '}')).join('');
+  try { return JSON.parse(text.slice(start, safe) + close); } catch { return null; }
+}
+
+/** Asks for JSON and parses the JSON object in the reply. A reply cut off by its length keeps its complete items. */
+export async function completeJSON<T>(prompt: string, model = MODEL_FAST, maxTokens = 4000, docs: Docs = [], effort?: Effort): Promise<T> {
+  const { text, cut } = await ask(prompt + '\n\nReply with the JSON object only, no other text.', model, maxTokens, docs, effort);
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  if (start < 0 || end < start) throw new Error('The AI reply did not contain JSON');
-  return JSON.parse(text.slice(start, end + 1)) as T;
+  if (!cut && start >= 0 && end > start) {
+    try { return JSON.parse(text.slice(start, end + 1)) as T; } catch { /* fall through to salvage */ }
+  }
+  const kept = salvageJSON(text);
+  if (kept) return kept as T;
+  throw new Error(cut ? 'The document gave more than the AI could write in one reply. Try again, or split the document.' : 'The AI reply did not contain readable JSON. Try again.');
 }
 
 const STYLE = 'Write in British English. Do not use em dashes.';

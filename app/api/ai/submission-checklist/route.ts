@@ -3,7 +3,7 @@ import { completeJSON, MODEL_FAST, prompts } from '@/lib/ai';
 import { sourceFrom } from '@/lib/fileSource';
 
 export const runtime = 'nodejs';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const GROUPS = ['Documents to return', 'Signatures and declarations', 'Format and limits', 'Portal and deadlines', 'Pricing'];
 type Raw = { group?: unknown; item?: unknown; detail?: unknown };
