@@ -24,3 +24,17 @@ under Vercel > Settings > Domains. Update `NEXT_PUBLIC_SITE_URL` and the Supabas
 ## Client portal
 Clients page > add a client > "Invite to portal". The client receives an email, sets a password and only sees
 their own tenders as status reports.
+
+## Backups
+
+`scripts/backup.mjs` copies every table, the sign-in accounts (emails only, no passwords) and every stored file
+from Supabase to `Documents\BIDMAN-backups\<date>_<time>`, with a `manifest.json` of row counts and checksums.
+It reads the keys from `.env.local` in place, only reads from Supabase, and keeps the newest 8 backups.
+Set `BACKUP_DIR` in `.env.local` to save somewhere else, such as a OneDrive folder.
+
+- Run now: `node scripts/backup.mjs`
+- Check the latest backup: `node scripts/backup-check.mjs` (checksums, links between tables, and live counts)
+- Windows task "BIDMAN weekly backup" runs `scripts\backup.cmd` every Monday at 09:00, or at the next start-up if missed.
+  Log: `Documents\BIDMAN-backups\backup.log`
+
+Backups hold client data. Keep the folder on this computer or in your own cloud storage, never in the repository.
