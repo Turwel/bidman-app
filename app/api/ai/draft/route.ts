@@ -3,6 +3,7 @@ import { lessonLines } from '@/lib/lessons';
 import { anthropic, MODEL_DRAFT, prompts } from '@/lib/ai';
 import { supabaseServer } from '@/lib/supabase/server';
 import type { LibraryItem, Question } from '@/lib/types';
+import { statusOf } from '@/lib/upkeep';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -18,7 +19,7 @@ export const POST = adminRoute(async (req) => {
     const { data } = await supabaseServer().from('library_items').select('*').in('id', question.evidence);
     const byId = new Map(((data as LibraryItem[]) || []).map((x) => [x.id, x]));
     // Keep the order the writer chose, so [E1], [E2] match the list on the page.
-    evidence = question.evidence.map((id) => byId.get(id)).filter((x): x is LibraryItem => !!x);
+    evidence = question.evidence.map((id) => byId.get(id)).filter((x): x is LibraryItem => !!x && statusOf(x) !== 'archived');
   }
 
   const lessons = lessonLines(await loadLessons(tender, `${question.title} ${question.criteria}`, 8).catch(() => []));

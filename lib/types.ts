@@ -147,6 +147,8 @@ export interface Client {
 }
 
 export type LibraryType = 'answer' | 'case study' | 'policy' | 'CV' | 'stat' | 'certificate';
+/** draft: check before reuse. approved: the current master version. archived: kept for reference only. */
+export type LibraryStatus = 'draft' | 'approved' | 'archived';
 
 export interface LibraryItem {
   id: string;
@@ -160,6 +162,10 @@ export interface LibraryItem {
   expires_on?: string | null;
   /** When the content was last checked as still true. */
   reviewed_at?: string | null;
+  /** Missing on rows read before migration 0011: treat as approved. */
+  status?: LibraryStatus;
+  /** What to check before approving, from the import check or when saved from a tender. */
+  review_note?: string;
   updated_at: string;
 }
 

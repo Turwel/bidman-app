@@ -4,12 +4,14 @@ import { useWorkspace } from './Workspace';
 import { postJSON } from '@/lib/aiClient';
 import { LIBRARY_TYPES } from '@/lib/constants';
 import type { LibraryType } from '@/lib/types';
-import { deleteLibraryFile, fileLink, fmtSize, listLibraryFiles, norm, uploadLibraryFiles, type LibraryFile } from '@/lib/tenderFiles';
+import { deleteLibraryFile, fileLink, fmtSize, listLibraryFiles, similar, uploadLibraryFiles, type LibraryFile } from '@/lib/tenderFiles';
+import { statusOf } from '@/lib/upkeep';
 import { fmtDate, words } from '@/lib/utils';
 import { Icon } from './Icon';
 import { UploadButton } from './UploadButton';
 
-type Proposed = { title: string; type: LibraryType; tags: string; body: string; expires_on: string | null; source: string; pick: boolean; dupe: boolean; open: boolean };
+/** `issues` are what the AI check found to look at before reuse; `dupe` names the item it repeats. */
+type Proposed = { title: string; type: LibraryType; tags: string; body: string; expires_on: string | null; issues: string[]; source: string; pick: boolean; dupe: string; open: boolean };
 
 /** Upload company documents, let AI split them into library items, then review and add the ones you want. */
 export function LibraryImport() {
@@ -28,19 +30,21 @@ export function LibraryImport() {
 
   /** Asks the AI to split each file in turn, so one slow file does not hold up the others. */
   async function split(list: LibraryFile[]) {
-    const titles = new Set(Object.values(library).map((x) => norm(x.title)));
+    // Archived items do not count: a new version of one is welcome.
+    const current = Object.values(library).filter((x) => statusOf(x) !== 'archived').map((x) => x.title);
     const skipped: string[] = [];
     let found = 0;
     for (const f of list) {
       setBusy(`Splitting ${f.name}…`);
       try {
         const r = await postJSON<{ items: Omit<Proposed, 'pick' | 'dupe' | 'open' | 'source'>[] }>('/api/ai/split-library', { libraryFileId: f.id });
+        r.items.forEach((x) => { x.issues = x.issues || []; });
         found += r.items.length;
         setItems((prev) => {
-          const seen = new Set([...titles, ...prev.map((x) => norm(x.title))]);
+          const seen = [...current, ...prev.map((x) => x.title)];
           const add = r.items.map((x) => {
-            const dupe = seen.has(norm(x.title));
-            seen.add(norm(x.title));
+            const dupe = seen.find((s) => similar(s, x.title)) || '';
+            seen.push(x.title);
             return { ...x, source: f.name, pick: !dupe, dupe, open: false };
           });
           return [...prev, ...add];
@@ -67,10 +71,16 @@ export function LibraryImport() {
     const chosen = items.filter((x) => x.pick);
     if (!chosen.length) return toast('Nothing selected');
     setSaving(true);
-    for (const x of chosen) await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, body: x.body, source: x.source, ...(x.expires_on ? { expires_on: x.expires_on } : {}) });
+    let drafts = 0;
+    for (const x of chosen) {
+      // Anything the check flagged, or that repeats an item, goes in as a draft with the reasons attached.
+      const notes = [...x.issues, ...(x.dupe ? [`Similar to "${x.dupe}" already in the library: keep the better one and archive the other.`] : [])];
+      if (notes.length) drafts++;
+      await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, body: x.body, source: x.source, ...(x.expires_on ? { expires_on: x.expires_on } : {}), status: notes.length ? 'draft' : 'approved', review_note: notes.join(' ') });
+    }
     setItems(items.filter((x) => !x.pick));
     setSaving(false);
-    toast(`${chosen.length} item${chosen.length === 1 ? '' : 's'} added to the library`);
+    toast(`${chosen.length} item${chosen.length === 1 ? '' : 's'} added to the library${drafts ? `, ${drafts} as draft${drafts === 1 ? '' : 's'} to check` : ''}`);
   }
 
   async function remove(f: LibraryFile) {
@@ -87,7 +97,7 @@ export function LibraryImport() {
       <div className="row">
         <div>
           <h2 style={{ margin: 0 }}>Import from documents</h2>
-          <p className="note" style={{ margin: '4px 0 0' }}>Upload a company profile, policies, past bids, CVs or certificates. AI splits each one into library items for you to check before anything is saved. Up to 30 MB per file.</p>
+          <p className="note" style={{ margin: '4px 0 0' }}>Upload a company profile, policies, past bids, CVs or certificates. AI splits each one into library items and flags anything written for one buyer, unsupported claims and dated content. Flagged items are added as drafts to check. Up to 30 MB per file.</p>
         </div>
         <span className="right" />
         <UploadButton label="Upload documents" busy={!!busy} onFiles={upload} />
@@ -116,10 +126,12 @@ export function LibraryImport() {
                   </select>
                 </div>
                 <div className="row pmeta">
-                  {x.dupe && <span className="pill w">Similar title already in the library</span>}
+                  {x.dupe && <span className="pill w" title={x.dupe}>Similar to an item already in the library</span>}
+                  {x.issues.length > 0 && <span className="pill w">{x.issues.length} to check</span>}
                   <span className="note">{words(x.body)} words · from {x.source}{x.expires_on ? ` · expires ${fmtDate(x.expires_on)}` : ''}</span>
                   <button className="linkbtn right" onClick={() => upd(i, { open: !x.open })}>{x.open ? 'Hide text' : 'Check and edit text'}</button>
                 </div>
+                {x.issues.length > 0 && <div className="reviewnote"><strong>Check before reuse:</strong> {x.issues.join(' ')} <span className="note">Added as a draft until you approve it.</span></div>}
                 {x.open ? (
                   <>
                     <div className="f2">

@@ -4,6 +4,7 @@ import { Q_STATUS, Q_STATUS_NAME } from '@/lib/constants';
 import { postJSON, postStream } from '@/lib/aiClient';
 import { questionsPct } from '@/lib/metrics';
 import type { Question } from '@/lib/types';
+import { fromTender, isApproved } from '@/lib/upkeep';
 import { MARKER, rid, stripMarkers, words } from '@/lib/utils';
 import { useTender } from './useTender';
 import { LessonsCard } from './LessonsCard';
@@ -51,7 +52,7 @@ export function QuestionsTab({ id }: { id: string }) {
   const q = t.questions || [];
   const si = Math.max(0, Math.min(sel, q.length - 1));
   const cur = q[si];
-  const lib = Object.values(ws.library);
+  const lib = Object.values(ws.library).filter(isApproved);
 
   const pick = (i: number) => { setSel(i); setConfirmOverwrite(false); setConfirmDel(false); setProposal(null); setSelRange([0, 0]); };
 
@@ -187,8 +188,8 @@ export function QuestionsTab({ id }: { id: string }) {
 
   async function toLibrary() {
     if (!cur?.answer) return ws.toast('Write an answer first');
-    await ws.saveLibrary({ title: cur.title || 'Answer', type: 'answer', tags: [t!.buyer, cur.themes].filter(Boolean).join(', '), body: stripMarkers(cur.answer) });
-    ws.toast('Saved to library');
+    await ws.saveLibrary({ title: cur.title || 'Answer', type: 'answer', tags: [t!.buyer, cur.themes].filter(Boolean).join(', '), body: stripMarkers(cur.answer), status: 'draft', review_note: fromTender(t!.buyer) });
+    ws.toast('Saved to the library as a draft to check');
   }
 
   async function findMatches() {

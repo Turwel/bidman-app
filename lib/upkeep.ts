@@ -1,4 +1,9 @@
-import type { LibraryItem } from './types';
+import type { LibraryItem, LibraryStatus } from './types';
+
+/** The item's status; rows from before the status column count as approved. */
+export const statusOf = (x: LibraryItem): LibraryStatus => x.status || 'approved';
+/** Only approved items are offered as evidence and given to the AI. */
+export const isApproved = (x: LibraryItem) => statusOf(x) === 'approved';
 import { daysTo } from './utils';
 
 /** Items older than this since their last check are flagged for review. */
@@ -21,4 +26,9 @@ export function upkeep(x: LibraryItem): Upkeep {
   return { level: '', label: '' };
 }
 
-export const needsAttention = (items: LibraryItem[]) => items.filter((x) => upkeep(x).level);
+/** Archived items are left alone: they are not reused, so they need no upkeep. */
+export const needsAttention = (items: LibraryItem[]) => items.filter((x) => statusOf(x) !== 'archived' && upkeep(x).level);
+
+/** Review note for an answer saved from a tender: written for one buyer, so it needs generalising before reuse. */
+export const fromTender = (buyer?: string) =>
+  `Written for ${buyer || 'one tender'}. Remove buyer and contract specific detail and check every claim is still true before approving.`;

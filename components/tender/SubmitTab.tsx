@@ -1,5 +1,6 @@
 'use client';
 import { FINAL_CHECKS } from '@/lib/constants';
+import { fromTender } from '@/lib/upkeep';
 import { useTender } from './useTender';
 import { SubmissionChecklist } from './SubmissionChecklist';
 import { DebriefPanel } from './DebriefPanel';
@@ -19,9 +20,9 @@ export function SubmitTab({ id }: { id: string }) {
   async function saveBest() {
     const best = (t!.questions || []).filter((x) => x.answer && x.review && Number(x.review.score) >= 7);
     for (const x of best) {
-      await ws.saveLibrary({ title: x.title, type: 'answer', tags: [t!.buyer, 'score ' + x.review.score].join(', '), body: x.answer });
+      await ws.saveLibrary({ title: x.title, type: 'answer', tags: [t!.buyer, 'score ' + x.review.score].join(', '), body: x.answer, status: 'draft', review_note: fromTender(t!.buyer) });
     }
-    ws.toast(`${best.length} answers saved to library`);
+    ws.toast(`${best.length} answers saved to the library as drafts to check`);
   }
 
   return (

@@ -180,9 +180,15 @@ For each item:
 - "tags": 3 to 6 comma separated topic words a bid writer would search for
 - "expires_on": for a certificate, accreditation, insurance or registration, its expiry or renewal date as YYYY-MM-DD when the document states it, otherwise null. Never guess it.
 - "body": the document's own content for that topic, kept faithful. Tidy formatting and remove repetition, but keep every fact, figure, name and date exactly as written. Never add, guess or improve facts. Under 600 words.
+- "issues": what a bid writer must check before reusing the item, as up to 3 short points (under 20 words each). Raise a point only when it applies:
+  - it is written for one buyer, contract or tender (names them, quotes their requirements or answers their question), so it needs generalising before reuse
+  - it makes claims with no supporting evidence in the text, such as "industry leading", "100% satisfaction" or award wins with no detail
+  - it refers to dates, figures, staff, accreditations or processes that may be out of date: anything dated more than three years before 2026-12-17, or with no date where one matters
+  - it has gaps, placeholders or unfinished text
+  Use [] when the item is ready to reuse as it is. Never invent problems.
 Skip contents pages, cover pages, headers, footers and anything with no reusable content. At most 30 items.
 ${existing.length ? `The library already has items with these titles. Skip content that only repeats them:\n${existing.slice(0, 150).join('\n')}\n` : ''}${STYLE}
-Return JSON: {"items":[{"title":"","type":"","tags":"","expires_on":null,"body":""}]}
+Return JSON: {"items":[{"title":"","type":"","tags":"","expires_on":null,"body":"","issues":[]}]}
 
 ${text.slice(0, 60000)}`,
 

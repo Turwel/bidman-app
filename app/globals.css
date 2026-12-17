@@ -465,3 +465,6 @@ main:has(.gl-wrap) { padding: 0; max-width: none; }
 .consist p { margin: 6px 0; }
 .consist blockquote { margin: 4px 0; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 8px 8px 0; font-size: 14px; }
 .ok-line { display: flex; gap: 6px; align-items: center; color: var(--acc); font-weight: 600; margin-bottom: 0; }
+
+/* Bid library: what to check before a draft item is approved */
+.reviewnote { font-size: 13px; background: var(--warnbg); color: var(--ink); border-radius: 8px; padding: 8px 10px; margin: 6px 0; line-height: 1.45; }
