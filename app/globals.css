@@ -509,3 +509,9 @@ main:has(.gl-wrap) { padding: 0; max-width: none; }
   .dl-track { grid-column: 1 / -1; grid-row: 2; }
   .dl-meta .note, .dl-scale span:nth-child(2) { display: none; }
 }
+
+/* Tender documents: dates read on upload */
+.datenote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chip); font-size: 13px; }
+p.datenote { display: block; }
+.datenote.ask { background: var(--warnbg); color: var(--warn); font-weight: 600; }
+.datenote > span { flex: 1 1 260px; }

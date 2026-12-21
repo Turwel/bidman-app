@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tender } from '@/lib/types';
 import { deleteFile, fileLink, fmtSize, listFiles, readStored, uploadFiles, type TenderFile } from '@/lib/tenderFiles';
 import { postJSON } from '@/lib/aiClient';
@@ -7,7 +7,7 @@ import { fmtDate } from '@/lib/utils';
 import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
 import { useTender } from './useTender';
-import { SetupTender } from './SetupTender';
+import { mainFiles, SetupTender } from './SetupTender';
 
 type DetailKey = 'title' | 'buyer' | 'value' | 'deadline' | 'deadline_time' | 'clarify_by' | 'portal' | 'procedure' | 'weighting' | 'contract_length';
 type Found = { details: Partial<Record<DetailKey, string | number>>; facts: string[]; source: string };
@@ -19,6 +19,10 @@ const LABELS: [DetailKey, string][] = [
   ['weighting', 'Quality / price split'], ['contract_length', 'Contract length'],
 ];
 
+const empty = (v: unknown) => v === null || v === undefined || v === '' || v === 0;
+const when = (d?: string | null, time?: string | null) => (d ? fmtDate(d) + (time ? ', ' + time : '') : '');
+type DateNote = { text: string; change?: Partial<Tender> };
+
 const shown = (k: DetailKey, v: unknown) => (v === null || v === undefined || v === '' || (k === 'value' && !v) ? '' : k === 'value' ? '£' + Number(v).toLocaleString('en-GB') : String(v));
 
 /** Stored tender documents, with upload, download and AI filling of the tender details. */
@@ -27,7 +31,10 @@ export function TenderFiles({ id }: { id: string }) {
   const [files, setFiles] = useState<TenderFile[] | null>(null);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState<'' | 'upload' | 'read'>('');
+  const [busy, setBusy] = useState<'' | 'upload' | 'read' | 'dates'>('');
+  const [dateNote, setDateNote] = useState<DateNote | null>(null);
+  const latest = useRef<Tender | undefined>(t);
+  latest.current = t;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [facts, setFacts] = useState<{ list: string[]; pick: boolean }>({ list: [], pick: true });
   const [confirmDel, setConfirmDel] = useState('');
@@ -47,6 +54,60 @@ export function TenderFiles({ id }: { id: string }) {
     else ws.toast(`${stored.length} file${stored.length === 1 ? '' : 's'} saved`);
     setBusy('');
     load();
+    if (stored.length) await readKeyDates(stored);
+  }
+
+  /**
+   * Straight after an upload, reads the main new documents (the invitation to tender first) for the deadline
+   * and the other key details. Empty fields are filled; a date that differs from the one already set is only
+   * offered, never changed without a click.
+   */
+  async function readKeyDates(list: TenderFile[]) {
+    const main = mainFiles(list).slice(0, 2);
+    if (!main.length) return;
+    setBusy('dates');
+    const found: Partial<Record<DetailKey, string | number>> = {};
+    let from = '';
+    for (const f of main) {
+      try {
+        const r = await postJSON<Found>('/api/ai/extract-details', { tenderId: id, fileId: f.id });
+        for (const [k] of LABELS) {
+          const v = r.details[k];
+          if (k === 'value' && !(Number(v) >= 1000)) continue;
+          if (empty(found[k]) && !empty(v)) found[k] = v!;
+        }
+        if (r.details.deadline && !from) from = f.name;
+      } catch { /* the full set-up reports files it cannot read */ }
+    }
+    setBusy('');
+    const now = latest.current;
+    if (!now) return;
+    const fill: Partial<Tender> = {};
+    for (const [k] of LABELS) {
+      if (k === 'title') continue;
+      const v = found[k];
+      if (!empty(v) && empty(now[k as keyof Tender])) (fill as Record<string, unknown>)[k] = k === 'value' ? Number(v) || 0 : v;
+    }
+    // A new tender starts with a 12:00 default time; when the date comes from the documents, so does the time.
+    if (fill.deadline && found.deadline_time) fill.deadline_time = String(found.deadline_time);
+    if (Object.keys(fill).length) save(fill, 100);
+
+    const deadline = String(found.deadline || '');
+    const time = String(found.deadline_time || '');
+    const clar = fill.clarify_by ? ` Clarification questions close ${fmtDate(String(fill.clarify_by))}.` : '';
+    if (fill.deadline) {
+      setDateNote({ text: `Deadline ${when(deadline, time)} read from ${from}.${clar} Check it against the portal.` });
+      ws.toast('Deadline read from the documents');
+    } else if (now.deadline && deadline && (deadline !== now.deadline || (time && time !== now.deadline_time))) {
+      setDateNote({
+        text: `${from} gives the deadline as ${when(deadline, time)}, but the tender shows ${when(now.deadline, now.deadline_time)}. If this is an extension, use the new date.`,
+        change: { deadline, ...(time ? { deadline_time: time } : {}) },
+      });
+    } else if (!now.deadline && !deadline) {
+      setDateNote({ text: `No submission deadline found in ${main.map((f) => f.name).join(' or ')}. Upload the invitation to tender, or set the date above.` });
+    } else if (Object.keys(fill).length) {
+      setDateNote({ text: `Details read from ${main[0].name}.${clar}` });
+    }
   }
 
   async function download(f: TenderFile) {
@@ -110,10 +171,19 @@ export function TenderFiles({ id }: { id: string }) {
       <div className="row">
         <h2 style={{ margin: 0 }}>Tender documents</h2>
         <span className="right" />
-        <UploadButton label="Upload documents" busy={busy === 'upload'} onFiles={upload} />
+        <UploadButton label="Upload documents" busy={busy === 'upload' || busy === 'dates'} onFiles={upload} />
       </div>
-      <p className="note">The tender pack, specification, pricing schedule and clarifications. Private to you, up to 30 MB per file. AI reads PDF, Word, Excel and text files.</p>
+      <p className="note">The tender pack, specification, pricing schedule and clarifications. Private to you, up to 30 MB per file. The deadline and key dates are read as soon as you upload; AI reads PDF, Word, Excel and text files.</p>
       {error && <p className="err" style={{ fontSize: 13 }}>{error}</p>}
+      {busy === 'dates' && <p className="note datenote">Reading the deadline and key dates from the documents…</p>}
+      {dateNote && busy !== 'dates' && (
+        <div className={`datenote ${dateNote.change ? 'ask' : ''}`}>
+          <Icon name={dateNote.change ? 'alert' : 'spark'} size={15} />
+          <span>{dateNote.text}</span>
+          {dateNote.change && <button className="btn s" onClick={() => { save(dateNote.change!, 100); setDateNote(null); ws.toast('Deadline updated'); }}>Use the new date</button>}
+          <button className="linkbtn" onClick={() => setDateNote(null)}>{dateNote.change ? 'Keep' : 'Dismiss'}</button>
+        </div>
+      )}
       {files && !files.length && !error && <p className="note">No documents yet. Upload the tender pack to start.</p>}
       {files && files.length > 0 && (
         <>

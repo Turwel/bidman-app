@@ -30,7 +30,7 @@ const isTemplate = (f: TenderFile) => /template|blank|\.xlsx?$/i.test(f.name);
 const rank = (f: TenderFile) => (/invitation|\bitt\b|instruction|tender pack/i.test(f.name) ? 0 : /pric|schedule of works|template|\.xlsx?$/i.test(f.name) ? 2 : 1);
 const MAX_CLARIFY = 15;
 /** The main documents to read, in order of importance. */
-const mainFiles = (files: TenderFile[]) => files.filter((x) => !isTemplate(x)).sort((a, b) => rank(a) - rank(b));
+export const mainFiles = (files: TenderFile[]) => files.filter((x) => !isTemplate(x)).sort((a, b) => rank(a) - rank(b));
 
 /**
  * Takes up to `max` items in turns, one from each document at a time, so every document is heard
@@ -115,6 +115,8 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
         const v = details.found[k];
         if (!empty(v) && empty(now[k as keyof Tender])) { (patch as Record<string, unknown>)[k] = k === 'value' ? Number(v) || 0 : v; n++; }
       }
+      // A new tender starts with a 12:00 default time; when the date comes from the documents, so does the time.
+      if (patch.deadline && details.found.deadline_time && now.deadline_time !== details.found.deadline_time) { patch.deadline_time = String(details.found.deadline_time); n++; }
       // Key facts are added once; a later run would only reword them.
       const facts = String(now.notes || '').includes(FACTS_HEAD) ? [] : dedupeSimilar(details.facts, (x) => x, []).fresh;
       if (facts.length) patch.notes = [now.notes?.trim(), FACTS_HEAD + '\n' + facts.map((x) => '- ' + x).join('\n')].filter(Boolean).join('\n\n');

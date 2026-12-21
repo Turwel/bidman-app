@@ -30,7 +30,7 @@ export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; cl
       return { t, d, used: clamp(((now - start) / span) * 100), clar, start };
     })
     .sort((a, b) => a.d - b.d);
-  const undated = tenders.length - rows.length;
+  const undated = tenders.filter((t) => !t.deadline);
 
   return (
     <section className="card dl">
@@ -92,10 +92,14 @@ export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; cl
           })}
         </ul>
       ) : (
-        <p className="note" style={{ margin: 0 }}>No live tender has a deadline yet. Set one on the tender&apos;s Overview tab.</p>
+        <p className="note" style={{ margin: 0 }}>No live tender has a deadline yet. Upload the invitation to tender on a tender&apos;s Overview tab and the date is read for you.</p>
       )}
-      {rows.length > 0 && undated > 0 && (
-        <p className="note dl-foot">{undated} live {undated === 1 ? 'tender has' : 'tenders have'} no deadline set.</p>
+      {rows.length > 0 && undated.length > 0 && (
+        <p className="note dl-foot">
+          No deadline yet:{' '}
+          {undated.map((t, i) => <span key={t.id}>{i ? ', ' : ''}<Link href={`/tenders/${t.id}`}>{t.title}</Link></span>)}.
+          {' '}Upload the invitation to tender on its Overview tab and the date is read for you.
+        </p>
       )}
     </section>
   );
