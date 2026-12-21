@@ -468,3 +468,8 @@ main:has(.gl-wrap) { padding: 0; max-width: none; }
 
 /* Bid library: what to check before a draft item is approved */
 .reviewnote { font-size: 13px; background: var(--warnbg); color: var(--ink); border-radius: 8px; padding: 8px 10px; margin: 6px 0; line-height: 1.45; }
+
+/* Opportunities: region, city and search filters */
+.oppfilter { flex-wrap: wrap; gap: 8px; }
+.oppfilter select { max-width: 230px; }
+.oppfilter input[type='search'] { max-width: 280px; }

@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useWorkspace } from '@/components/Workspace';
-import { hasProfile, importLink, matchesFor, type Opportunity } from '@/lib/match';
+import { closed, hasProfile, importLink, inPipeline, matchesFor, type Match, type Opportunity } from '@/lib/match';
+import { REGIONS, regionOf } from '@/lib/regions';
 import { daysTo, fmtDate, money } from '@/lib/utils';
 import { Icon } from '@/components/Icon';
 
@@ -17,6 +18,9 @@ export default function OpportunitiesPage() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [error, setError] = useState('');
   const [weaker, setWeaker] = useState(false);
+  const [region, setRegion] = useState('');
+  const [place, setPlace] = useState('');
+  const [q, setQ] = useState('');
 
   useEffect(() => {
     fetch('/api/opportunities')
@@ -33,9 +37,29 @@ export default function OpportunitiesPage() {
     [profiled, feed, all],
   );
 
+  // Open tenders not yet in the pipeline, for the "All tenders" view and the filter lists.
+  const open = useMemo(() => (feed ? feed.items.filter((o) => !closed(o) && !inPipeline(o, all)) : []), [feed, all]);
+  const regionsHere = useMemo(() => REGIONS.filter((r) => open.some((o) => regionOf(o.pc) === r)), [open]);
+  const placesHere = useMemo(
+    () => Array.from(new Set(open.filter((o) => !region || regionOf(o.pc) === region).map((o) => o.place).filter(Boolean))).sort(),
+    [open, region],
+  );
+
   if (!loaded) return <div className="empty">Loading…</div>;
-  const chosen = clients[params.get('client') || ''] || profiled[0];
-  const matches = chosen && feed ? matchesFor(chosen, feed.items, all, weaker ? 30 : 50) : [];
+  const asked = params.get('client') || '';
+  const showAll = asked === 'all' || !profiled.length;
+  const chosen = showAll ? undefined : clients[asked] || profiled[0];
+  const base: Match[] = showAll
+    ? [...open].sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).map((o) => ({ o, score: 0, reasons: [], misses: [] }))
+    : chosen && feed ? matchesFor(chosen, feed.items, all, weaker ? 30 : 50) : [];
+  // Region comes from the notice postcode, the city or district from its place; the search also reads buyer, postcode and title.
+  const words = q.trim().toLowerCase();
+  const matches = base.filter(({ o }) =>
+    (!region || regionOf(o.pc) === region) &&
+    (!place || o.place === place) &&
+    (!words || `${o.place} ${o.pc} ${o.who} ${o.title}`.toLowerCase().includes(words)));
+  const filtered = !!(region || place || words);
+  const clear = () => { setRegion(''); setPlace(''); setQ(''); };
   const pick = (id: string) => router.replace(`/opportunities?client=${id}`, { scroll: false });
 
   async function dismiss(id: string) {
@@ -55,34 +79,54 @@ export default function OpportunitiesPage() {
 
       {error && <div className="card mb warnbox">{error}</div>}
 
-      {!profiled.length ? (
-        <div className="card empty">
-          <h2>No client profiles yet</h2>
-          <p>On the Clients page, edit a client and choose their sectors, keywords and areas. Matching tenders then show here.</p>
-          <Link className="btn" href="/clients">Go to clients</Link>
+      {!profiled.length && (
+        <div className="card mb warnbox">
+          No client profiles yet, so every open tender is shown. To see matches for a client, edit them on the <Link href="/clients">Clients page</Link> and choose their sectors, keywords and areas.
         </div>
-      ) : (
+      )}
         <>
           <div className="row mb">
             <div className="seg" role="tablist" aria-label="Client">
+              <button role="tab" aria-selected={showAll} className={showAll ? 'on' : ''} onClick={() => pick('all')}>
+                All tenders{feed ? ` (${open.length})` : ''}
+              </button>
               {profiled.map((c) => (
                 <button key={c.id} role="tab" aria-selected={chosen?.id === c.id} className={chosen?.id === c.id ? 'on' : ''} onClick={() => pick(c.id)}>
                   {c.name}{feed ? ` (${counts[c.id] ?? 0})` : ''}
                 </button>
               ))}
             </div>
-            <label className="note right" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input type="checkbox" checked={weaker} onChange={(e) => setWeaker(e.target.checked)} style={{ width: 'auto' }} />Show weaker matches
-            </label>
+            {!showAll && (
+              <label className="note right" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input type="checkbox" checked={weaker} onChange={(e) => setWeaker(e.target.checked)} style={{ width: 'auto' }} />Show weaker matches
+              </label>
+            )}
           </div>
 
-          {chosen && !hasProfile(chosen) && <div className="card mb warnbox">{chosen.name} has no opportunity profile. Edit them on the Clients page.</div>}
+          <div className="row mb oppfilter">
+            <select aria-label="Region" value={region} onChange={(e) => { setRegion(e.target.value); setPlace(''); }}>
+              <option value="">All regions</option>
+              {regionsHere.map((r) => <option key={r}>{r}</option>)}
+            </select>
+            <select aria-label="City or district" value={place} onChange={(e) => setPlace(e.target.value)}>
+              <option value="">{region ? `All of ${region}` : 'All cities and districts'}</option>
+              {placesHere.map((x) => <option key={x}>{x}</option>)}
+            </select>
+            <input type="search" aria-label="Search place, postcode or buyer" placeholder="Search place, postcode or buyer" value={q} onChange={(e) => setQ(e.target.value)} />
+            {filtered && <button className="linkbtn" onClick={clear}>Clear filters</button>}
+            {filtered && feed && <span className="note right">{matches.length} of {base.length} shown</span>}
+          </div>
+
+          {!showAll && chosen && !hasProfile(chosen) && <div className="card mb warnbox">{chosen.name} has no opportunity profile. Edit them on the Clients page.</div>}
 
           <div className="card">
             {!feed && !error && <div className="empty">Loading Groundlark tenders…</div>}
             {feed && !matches.length && (
               <div className="empty">
-                No open tenders match {chosen?.name} right now. Try more keywords or wider areas{weaker ? '' : ', or show weaker matches'}.
+                {filtered && base.length
+                  ? <>No tenders in this area. <button className="linkbtn" onClick={clear}>Clear filters</button></>
+                  : showAll ? 'No open tenders in the Groundlark feed right now.'
+                  : `No open tenders match ${chosen?.name} right now. Try more keywords or wider areas${weaker ? '' : ', or show weaker matches'}.`}
               </div>
             )}
             {matches.map(({ o, score, reasons, misses }) => {
@@ -90,11 +134,11 @@ export default function OpportunitiesPage() {
               const fresh = o.seen && (daysTo(o.seen) ?? -99) >= -7;
               return (
                 <div key={o.id} className="opp">
-                  <div className="sc">{score}<small>match</small></div>
+                  {showAll ? <div className="sc">{d != null && d >= 0 ? d : '–'}<small>{d === 1 ? 'day left' : 'days left'}</small></div> : <div className="sc">{score}<small>match</small></div>}
                   <div>
                     <h3>{o.title}</h3>
                     <div className="note">
-                      {o.who}{o.place ? ` · ${o.place}` : ''} · {o.val ? money(o.val) : 'Value not stated'} · {o.src}
+                      {o.who}{o.place ? ` · ${o.place}` : ''}{regionOf(o.pc) ? ` (${regionOf(o.pc)})` : ''} · {o.val ? money(o.val) : 'Value not stated'} · {o.src}
                     </div>
                     <div className="why">
                       {fresh && <span className="pill ok">New</span>}
@@ -105,17 +149,16 @@ export default function OpportunitiesPage() {
                     {o.desc && <details><summary>Description</summary><p className="note">{o.desc}</p></details>}
                   </div>
                   <div className="acts">
-                    <Link className="btn s" href={importLink(o, chosen!.id)}><Icon name="plus" size={14} />Add to pipeline</Link>
+                    <Link className="btn s" href={importLink(o, chosen?.id || '')}><Icon name="plus" size={14} />Add to pipeline</Link>
                     {o.url && <a className="btn g s" href={o.url} target="_blank" rel="noopener noreferrer">View notice</a>}
-                    <button className="btn g s" onClick={() => dismiss(o.id)}>Not for {chosen!.name.length > 14 ? 'them' : chosen!.name}</button>
+                    {chosen && <button className="btn g s" onClick={() => dismiss(o.id)}>Not for {chosen.name.length > 14 ? 'them' : chosen.name}</button>}
                   </div>
                 </div>
               );
             })}
           </div>
-          <p className="note">Scores come from the profile: sector 40, keywords up to 40, area 20, value range 10. Tenders already in the pipeline are left out. Check every notice before you bid.</p>
+          <p className="note">{showAll ? 'Every open tender in the feed, closing soonest first.' : 'Scores come from the profile: sector 40, keywords up to 40, area 20, value range 10.'} Regions come from the notice postcode. Tenders already in the pipeline are left out. Check every notice before you bid.</p>
         </>
-      )}
     </>
   );
 }
