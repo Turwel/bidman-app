@@ -81,7 +81,7 @@ export default function OpportunitiesPage() {
 
       {!profiled.length && (
         <div className="card mb warnbox">
-          No client profiles yet, so every open tender is shown. To see matches for a client, edit them on the <Link href="/clients">Clients page</Link> and choose their sectors, keywords and areas.
+          <span>No client profiles yet, so every open tender is shown. To see matches for a client, edit them on the <Link href="/clients">Clients page</Link> and choose their sectors, keywords and areas.</span>
         </div>
       )}
         <>
