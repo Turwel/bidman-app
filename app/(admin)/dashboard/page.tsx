@@ -10,6 +10,7 @@ import type { Tender } from '@/lib/types';
 import { daysTo, fmtDate, isLive, money } from '@/lib/utils';
 import { needsAttention, upkeep } from '@/lib/upkeep';
 import { ClientReplies } from '@/components/ClientReplies';
+import { DeadlineTracker } from '@/components/DeadlineTracker';
 
 const openItems = (t: Tender) => (t.compliance || []).filter((c) => c.status === 'todo' || c.status === 'flag').length;
 const flagged = (t: Tender) => (t.compliance || []).filter((c) => c.status === 'flag').length;
@@ -129,6 +130,8 @@ export default function Dashboard() {
           <div className="note">{flags ? `${flags} flagged as a risk` : 'Nothing flagged'}</div>
         </div>
       </div>
+
+      {live.length > 0 && <DeadlineTracker tenders={live.filter(match)} clientName={clientName} />}
 
       {all.length ? (
         <div className="dash">
