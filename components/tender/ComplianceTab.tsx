@@ -7,7 +7,8 @@ import type { CompStatus, ComplianceItem } from '@/lib/types';
 import { downloadFile, rid, slug } from '@/lib/utils';
 import { useTender } from './useTender';
 import { UploadButton } from '../UploadButton';
-import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
+import { dedupe, readStored, uploadAndRead, type TenderFile } from '@/lib/tenderFiles';
+import { StoredDocs } from './StoredDocs';
 import { CoverageCheck, CoverPill } from './CoverageCheck';
 
 type Extracted = { requirement: string; section: string; type: string; evidence: string; pick: boolean };
@@ -40,6 +41,17 @@ export function ComplianceTab({ id }: { id: string }) {
     setBusy(true);
     try {
       const { results, skipped } = await uploadAndRead<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', id, files);
+      showFound(results, skipped);
+    } catch (e) {
+      ws.toast('Could not read the files: ' + (e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  async function readDocs(files: TenderFile[]) {
+    setBusy(true);
+    try {
+      const { results, skipped } = await readStored<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', files);
       showFound(results, skipped);
     } catch (e) {
       ws.toast('Could not read the files: ' + (e as Error).message);
@@ -94,8 +106,9 @@ export function ComplianceTab({ id }: { id: string }) {
 
       <div className="ai mb">
         <h3>Extract requirements with AI</h3>
-        <p className="note">Upload the tender pack (PDF, Word or Excel) or paste the PSQ, ITT instructions or specification text. AI lists every pass/fail and mandatory item for you to check.</p>
-        <div className="row" style={{ marginBottom: 8 }}><UploadButton busy={busy} onFiles={extractFiles} /><span className="note">Up to 30 MB each. Files are kept under Overview.</span></div>
+        <p className="note">Read the tender documents already uploaded, upload new ones, or paste the PSQ, ITT instructions or specification text. AI lists every pass/fail and mandatory item for you to check.</p>
+        <StoredDocs id={id} busy={busy} label="Extract from ticked documents" onRead={readDocs} />
+        <div className="row" style={{ marginBottom: 8 }}><UploadButton label="Upload other files" busy={busy} onFiles={extractFiles} /><span className="note">Up to 30 MB each. Files are kept under Overview.</span></div>
         <textarea rows={5} placeholder="Paste tender text here" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn s" onClick={extract} disabled={busy || !text.trim()}>{busy ? 'Reading the tender…' : 'Extract requirements'}</button>

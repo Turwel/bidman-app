@@ -10,7 +10,8 @@ import { useTender } from './useTender';
 import { LessonsCard } from './LessonsCard';
 import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
-import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
+import { dedupe, readStored, uploadAndRead, type TenderFile } from '@/lib/tenderFiles';
+import { StoredDocs } from './StoredDocs';
 import { AnswerHistory } from './AnswerHistory';
 import { saveVersion, type AnswerVersion } from '@/lib/versions';
 import { answeredFor } from '@/lib/clarify';
@@ -69,10 +70,14 @@ export function QuestionsTab({ id }: { id: string }) {
     setBusyEx(false);
   }
 
-  async function extractFiles(files: File[]) {
+  async function extractFiles(files: File[] | TenderFile[]) {
     setBusyEx(true);
     try {
-      const { results, skipped } = await uploadAndRead<Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>>('/api/ai/extract-questions', 'questions', id, files);
+      type Found = Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>;
+      const stored = files.length > 0 && 'tender_id' in files[0];
+      const { results, skipped } = stored
+        ? await readStored<Found>('/api/ai/extract-questions', 'questions', files as TenderFile[])
+        : await uploadAndRead<Found>('/api/ai/extract-questions', 'questions', id, files as File[]);
       const { fresh, dupes } = dedupe(results, (x) => x.title, q.map((x) => x.title));
       if (fresh.length) save({ questions: [...q, ...fresh.map((x) => ({ ...blankQ(), ...x }))] }, 200);
       ws.toast([
@@ -260,7 +265,8 @@ export function QuestionsTab({ id }: { id: string }) {
       })()}
       <details className="ai" open={!q.length}>
         <summary><Icon name="spark" size={15} />Extract questions with AI</summary>
-        <UploadButton busy={busyEx} onFiles={extractFiles} />
+        <StoredDocs id={id} busy={busyEx} label="Extract from ticked" onRead={extractFiles} />
+        <UploadButton label="Upload other files" busy={busyEx} onFiles={extractFiles} />
         <p className="note" style={{ margin: '8px 0' }}>Or paste the text:</p>
         <textarea rows={4} placeholder="Paste the quality questions or evaluation criteria" value={exText} onChange={(e) => setExText(e.target.value)} />
         <button className="btn s" style={{ marginTop: 8 }} onClick={extract} disabled={busyEx || !exText.trim()}>{busyEx ? 'Reading…' : 'Extract questions'}</button>

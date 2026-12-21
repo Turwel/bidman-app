@@ -594,3 +594,9 @@ p.datenote { display: block; }
 .marks select { font-size: 12.5px; padding: 5px 8px; }
 .mark-q { font-size: 13.5px; }
 @media (max-width: 1000px) { .measure { grid-template-columns: 1fr; } }
+
+/* Extract with AI: documents already uploaded */
+.stored-docs { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; background: var(--panel); }
+.stored-docs .files { margin-top: 6px; max-height: 260px; overflow: auto; }
+.stored-docs .files li { padding: 6px 0; font-size: 13.5px; }
+.stored-docs .note { margin: 6px 0 0; }
