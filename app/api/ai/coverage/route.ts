@@ -30,12 +30,15 @@ export const POST = adminRoute(async (req) => {
     for (const x of r.items || []) {
       const c = part[Number(x.n) - 1];
       if (!c || out.some((o) => o.id === c.id)) continue;
-      const kind = str(x.kind) === 'document' ? 'document' : 'answer';
-      const q = kind === 'answer' ? qs[Number(x.q) - 1] : undefined;
-      let status: CoverStatus = kind === 'document' ? 'document' : (['covered', 'partial'].includes(str(x.status)) ? str(x.status) : 'missing') as CoverStatus;
+      // A question chosen by hand always wins over the model's choice.
+      const pin = c.cover?.manual ? qs.find((q) => q.id === c.cover!.q) : undefined;
+      const kind = pin || str(x.kind) !== 'document' ? 'answer' : 'document';
+      const q = pin || (kind === 'answer' ? qs[Number(x.q) - 1] : undefined);
+      const sameQ = !pin || qs[Number(x.q) - 1]?.id === pin.id;
+      let status: CoverStatus = kind === 'document' ? 'document' : (sameQ && ['covered', 'partial'].includes(str(x.status)) ? str(x.status) : 'missing') as CoverStatus;
       // An answer that is not written yet cannot cover anything; the requirement waits for it.
       if (q && !String(q.answer || '').trim()) status = 'unwritten';
-      out.push({ id: c.id, status, q: q?.id || '', note: str(x.note, 200), at });
+      out.push({ id: c.id, status, q: q?.id || '', note: pin && !sameQ ? 'Linked by hand; check this answer covers it' : str(x.note, 200), at, ...(pin ? { manual: true } : {}) });
     }
     return out;
   }));

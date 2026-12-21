@@ -54,6 +54,20 @@ export function CoverageCheck({ id }: { id: string }) {
   const waiting = new Map<string, number>();
   for (const c of checked) if (c.cover!.status === 'unwritten') waiting.set(c.cover!.q, (waiting.get(c.cover!.q) || 0) + 1);
 
+  /** Places a requirement in a question by hand; later checks keep it there. */
+  function link(reqId: string, qid: string) {
+    const q = qs.find((x) => x.id === qid);
+    if (!q) return;
+    const now = latest.current!;
+    const written = !!String(q.answer || '').trim();
+    save({
+      compliance: (now.compliance || []).map((c) => (c.id === reqId
+        ? { ...c, cover: { status: written ? 'missing' : 'unwritten', q: qid, note: written ? 'Linked by hand; check again to judge the answer' : 'Linked by hand', at: new Date().toISOString(), manual: true } }
+        : c)),
+    }, 50);
+    ws.toast(`Linked to ${q.title}`);
+  }
+
   async function run() {
     setBusy(true);
     try {
@@ -105,7 +119,13 @@ export function CoverageCheck({ id }: { id: string }) {
                     {list.map((c) => (
                       <li key={c.id}>
                         <span className={`pill ${COVER_LABEL[c.cover!.status][1]}`}>{COVER_LABEL[c.cover!.status][0]}</span>
-                        <span><b>{c.req}</b>{c.cover!.note && <span className="note"> {c.cover!.note}</span>}</span>
+                        <span className="grow"><b>{c.req}</b>{c.cover!.note && <span className="note"> {c.cover!.note}</span>}</span>
+                        {!qid && (
+                          <select className="cov-link" aria-label="Link to a question" value="" onChange={(e) => link(c.id, e.target.value)}>
+                            <option value="">Link to a question…</option>
+                            {qs.map((q) => <option key={q.id} value={q.id}>{q.title}</option>)}
+                          </select>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -120,7 +140,10 @@ export function CoverageCheck({ id }: { id: string }) {
             <details className="mt">
               <summary>{count('unwritten')} requirements wait for answers not written yet</summary>
               <ul className="cov-wait">
-                {Array.from(waiting.entries()).map(([qid, n]) => <li key={qid}>{titleOf(qid) || 'A removed question'}: <b>{n}</b></li>)}
+                {Array.from(waiting.entries()).map(([qid, n]) => {
+                  const hand = checked.filter((c) => c.cover!.status === 'unwritten' && c.cover!.q === qid && c.cover!.manual).length;
+                  return <li key={qid}>{titleOf(qid) || 'A removed question'}: <b>{n}</b>{hand ? <span className="note"> ({hand} linked by hand)</span> : null}</li>;
+                })}
               </ul>
               <p className="note">Draft these answers and they will cover their requirements; then check again.</p>
             </details>

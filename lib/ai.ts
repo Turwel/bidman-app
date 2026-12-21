@@ -301,7 +301,11 @@ ${clar || 'none'}
 ${answers}`;
   },
 
-  coverage: (t: Tender, clientName: string, reqs: { req: string; section: string; type: string }[]) => {
+  coverage: (t: Tender, clientName: string, reqs: { req: string; section: string; type: string; cover?: { q: string; manual?: boolean } }[]) => {
+    const pinned = (r: { cover?: { q: string; manual?: boolean } }) => {
+      const i = r.cover?.manual ? (t.questions || []).findIndex((q) => q.id === r.cover!.q) : -1;
+      return i >= 0 ? ` (BELONGS TO QUESTION ${i + 1})` : '';
+    };
     const qs = (t.questions || [])
       .map((q, i) => {
         const a = stripMarkers(q.answer || '').trim();
@@ -314,7 +318,7 @@ For each numbered requirement decide:
 2. "q": for kind "answer", the number of the question whose answer is the natural place to address it; 0 if no question fits. For kind "document", 0.
 3. "status": for kind "answer" with a written answer: "covered" if that answer clearly meets it, "partial" if it touches it without meeting it in full, "missing" if it does not address it. If the requirement is met clearly in a different answer, give that question's number and "covered". For an answer marked NOT WRITTEN YET, or kind "document", use "missing"; it is handled after.
 4. "note": under 20 words. For partial or missing, say what the answer must add. For covered, say where it is met. For document, name the document or form.
-Rules: judge only from the text given; do not assume content that is not written; placeholders in square brackets do not meet a requirement on their own; one result per requirement, in order.
+Rules: a requirement marked BELONGS TO QUESTION N was placed there by the bid manager: give kind "answer", that question number, and judge that answer; judge only from the text given; do not assume content that is not written; placeholders in square brackets do not meet a requirement on their own; one result per requirement, in order.
 Return JSON: {"items":[{"n":requirement number,"kind":"answer|document","q":question number,"status":"covered|partial|missing","note":"..."}]}
 
 ${tenderContext(t, clientName)}
@@ -323,7 +327,7 @@ QUESTIONS AND ANSWERS:
 ${qs || 'none'}
 
 REQUIREMENTS:
-${reqs.map((r, i) => `${i + 1}. [${r.type}${r.section ? ', ' + r.section : ''}] ${r.req.slice(0, 400)}`).join('\n')}`;
+${reqs.map((r, i) => `${i + 1}. [${r.type}${r.section ? ', ' + r.section : ''}] ${r.req.slice(0, 400)}${pinned(r)}`).join('\n')}`;
   },
 
   matchLibrary: (q: Question, items: LibraryItem[]) =>

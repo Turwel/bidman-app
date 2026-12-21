@@ -4,7 +4,8 @@ export type QStatus = 'notstarted' | 'drafting' | 'review' | 'final';
 
 /** Whether a requirement is met in the written answers: from the coverage check. */
 export type CoverStatus = 'covered' | 'partial' | 'missing' | 'unwritten' | 'document';
-export interface Cover { status: CoverStatus; q: string; note: string; at: string }
+/** manual: linked to its question by hand, so later checks keep that question. */
+export interface Cover { status: CoverStatus; q: string; note: string; at: string; manual?: boolean }
 
 export interface ComplianceItem {
   id: string;
