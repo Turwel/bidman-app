@@ -4,13 +4,21 @@ import { supabaseBrowser } from './supabase/client';
 
 export const BUCKET = 'tender-files';
 export const MAX_MB = 30;
+/** Documents AI can read. */
 export const ACCEPT = '.pdf,.docx,.xlsx,.txt,.csv,.md';
+/** Site photos and maps are kept with the tender documents, but AI does not read them. */
+export const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'tif', 'tiff'];
+export const FILE_ACCEPT = ACCEPT + ',' + IMAGE_EXT.map((e) => '.' + e).join(',');
+/** Formats a browser can show as a picture; HEIC and TIFF are kept but only downloaded. */
+const SHOWN = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 
 export type TenderFile = { id: string; tender_id: string; name: string; path: string; size: number; mime: string; created_at: string };
 
 const MISSING = 'File storage needs the 0003_tender_files migration. Run it in the Supabase SQL Editor.';
 const friendly = (msg: string) => (/tender_files|does not exist|schema cache|bucket not found/i.test(msg) ? MISSING : msg);
 const ext = (name: string) => name.toLowerCase().split('.').pop() || '';
+export const isImage = (name: string) => IMAGE_EXT.includes(ext(name));
+export const canPreview = (name: string) => SHOWN.includes(ext(name));
 const safe = (name: string) => name.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, '_').slice(-120);
 
 export const fmtSize = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -30,7 +38,7 @@ export async function uploadFiles(tenderId: string, files: File[]): Promise<{ st
   const stored: TenderFile[] = [];
   const skipped: string[] = [];
   for (const f of files) {
-    if (!ACCEPT.split(',').includes('.' + ext(f.name))) { skipped.push(`${f.name}: use PDF, Word (.docx), Excel (.xlsx) or text files`); continue; }
+    if (!FILE_ACCEPT.split(',').includes('.' + ext(f.name))) { skipped.push(`${f.name}: use PDF, Word (.docx), Excel (.xlsx), text or image files (JPG, PNG, HEIC, TIFF)`); continue; }
     if (f.size > MAX_MB * 1024 * 1024) { skipped.push(`${f.name}: larger than ${MAX_MB} MB, split it first`); continue; }
     const path = `${tenderId}/${Date.now()}-${safe(f.name)}`;
     const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || undefined, upsert: false });
@@ -97,6 +105,14 @@ export async function deleteAllFiles(tenderId: string): Promise<void> {
 }
 
 /** A download link that works for five minutes. */
+/** Short-lived links to show pictures in the page, in one request. */
+export async function previewLinks(files: { id: string; path: string }[]): Promise<Record<string, string>> {
+  if (!files.length) return {};
+  const { data, error } = await supabaseBrowser().storage.from(BUCKET).createSignedUrls(files.map((f) => f.path), 3600);
+  if (error || !data) return {};
+  return Object.fromEntries(files.map((f, i) => [f.id, data[i]?.signedUrl || '']).filter(([, u]) => u));
+}
+
 export async function fileLink(f: { path: string; name: string }): Promise<string> {
   const { data, error } = await supabaseBrowser().storage.from(BUCKET).createSignedUrl(f.path, 300, { download: f.name });
   if (error || !data) throw new Error(friendly(error?.message || 'No link'));
@@ -107,7 +123,7 @@ export async function fileLink(f: { path: string; name: string }): Promise<strin
 export async function readStored<T>(url: string, key: string, files: TenderFile[], extra: Record<string, unknown> = {}): Promise<{ results: T[]; skipped: string[] }> {
   const results: T[] = [];
   const skipped: string[] = [];
-  for (const f of files) {
+  for (const f of files.filter((x) => !isImage(x.name))) {
     try {
       const r = await postJSON<Record<string, T[]>>(url, { ...extra, tenderId: f.tender_id, fileId: f.id });
       results.push(...(r[key] || []));

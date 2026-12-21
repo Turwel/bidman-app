@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { postJSON } from '@/lib/aiClient';
-import { dedupeSimilar, listFiles, type TenderFile } from '@/lib/tenderFiles';
+import { dedupeSimilar, isImage, listFiles, type TenderFile } from '@/lib/tenderFiles';
 import type { Provision, Risk, Tender } from '@/lib/types';
 import { fmtDate, rid } from '@/lib/utils';
 import { Icon } from '../Icon';
@@ -54,7 +54,7 @@ export function CommercialTab({ id }: { id: string }) {
 
   useEffect(() => {
     listFiles(id).then((f) => {
-      const docs = f.filter((x) => !/\.xlsx$/i.test(x.name)).sort((a, b) => rank(a) - rank(b));
+      const docs = f.filter((x) => !/\.xlsx$/i.test(x.name) && !isImage(x.name)).sort((a, b) => rank(a) - rank(b));
       setFiles(docs);
       setPicked(Object.fromEntries(docs.map((x, i) => [x.id, rank(x) < 9 && i < 4])));
     }).catch(() => setFiles([]));

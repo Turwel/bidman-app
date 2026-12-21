@@ -556,3 +556,14 @@ p.datenote { display: block; }
 .split li { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .split li:first-child { border-top: 0; }
 .split-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+/* Tender files: site photos and maps */
+.photos h3 { margin: 0 0 8px; font-size: 14px; }
+.photos ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.photos li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.photos .thumb { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--chip); cursor: zoom-in; }
+.photos .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-x { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mut); font-size: 12px; font-weight: 700; }
+.thumb-row { display: flex; align-items: center; gap: 4px; }
+.thumb-row .fname { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb-row .iconbtn { width: 28px; height: 28px; }

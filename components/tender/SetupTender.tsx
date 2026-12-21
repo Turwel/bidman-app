@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { postJSON } from '@/lib/aiClient';
-import { dedupeSimilar, readStored, sameQuestion, type TenderFile } from '@/lib/tenderFiles';
+import { dedupeSimilar, readStored, sameQuestion, type TenderFile, isImage } from '@/lib/tenderFiles';
 import type { Clarification, ComplianceItem, Question, SubmitItem, Task, Tender } from '@/lib/types';
 import { rid } from '@/lib/utils';
 import { Icon } from '../Icon';
@@ -30,7 +30,7 @@ const isTemplate = (f: TenderFile) => /template|blank|\.xlsx?$/i.test(f.name);
 const rank = (f: TenderFile) => (/invitation|\bitt\b|instruction|tender pack/i.test(f.name) ? 0 : /pric|schedule of works|template|\.xlsx?$/i.test(f.name) ? 2 : 1);
 const MAX_CLARIFY = 15;
 /** The main documents to read, in order of importance. */
-export const mainFiles = (files: TenderFile[]) => files.filter((x) => !isTemplate(x)).sort((a, b) => rank(a) - rank(b));
+export const mainFiles = (files: TenderFile[]) => files.filter((x) => !isTemplate(x) && !isImage(x.name)).sort((a, b) => rank(a) - rank(b));
 
 /**
  * Takes up to `max` items in turns, one from each document at a time, so every document is heard

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tender } from '@/lib/types';
-import { deleteFile, fileLink, fmtSize, listFiles, readStored, uploadFiles, type TenderFile } from '@/lib/tenderFiles';
+import { canPreview, deleteFile, FILE_ACCEPT, fileLink, fmtSize, isImage, listFiles, previewLinks, readStored, uploadFiles, type TenderFile } from '@/lib/tenderFiles';
 import { postJSON } from '@/lib/aiClient';
 import { fmtDate } from '@/lib/utils';
 import { Icon } from '../Icon';
@@ -39,13 +39,20 @@ export function TenderFiles({ id }: { id: string }) {
   const [facts, setFacts] = useState<{ list: string[]; pick: boolean }>({ list: [], pick: true });
   const [confirmDel, setConfirmDel] = useState('');
 
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const load = useCallback(() => {
-    listFiles(id).then((f) => { setFiles(f); setError(''); }).catch((e: Error) => setError(e.message));
+    listFiles(id).then((f) => {
+      setFiles(f);
+      setError('');
+      previewLinks(f.filter((x) => canPreview(x.name))).then(setThumbs);
+    }).catch((e: Error) => setError(e.message));
   }, [id]);
   useEffect(load, [load]);
 
   if (!t) return null;
-  const chosen = (files || []).filter((f) => picked[f.id] !== false);
+  const docs = (files || []).filter((f) => !isImage(f.name));
+  const photos = (files || []).filter((f) => isImage(f.name));
+  const chosen = docs.filter((f) => picked[f.id] !== false);
 
   async function upload(list: File[]) {
     setBusy('upload');
@@ -54,7 +61,7 @@ export function TenderFiles({ id }: { id: string }) {
     else ws.toast(`${stored.length} file${stored.length === 1 ? '' : 's'} saved`);
     setBusy('');
     load();
-    if (stored.length) await readKeyDates(stored);
+    if (stored.some((f) => !isImage(f.name))) await readKeyDates(stored);
   }
 
   /**
@@ -173,9 +180,9 @@ export function TenderFiles({ id }: { id: string }) {
       <div className="row">
         <h2 style={{ margin: 0 }}>Tender documents</h2>
         <span className="right" />
-        <UploadButton label="Upload documents" busy={busy === 'upload' || busy === 'dates'} onFiles={upload} />
+        <UploadButton label="Upload files" accept={FILE_ACCEPT} busyLabel={busy === 'upload' ? 'Uploading…' : 'Reading the files…'} busy={busy === 'upload' || busy === 'dates'} onFiles={upload} />
       </div>
-      <p className="note">The tender pack, specification, pricing schedule and clarifications. Private to you, up to 30 MB per file. The deadline and key dates are read as soon as you upload; AI reads PDF, Word, Excel and text files.</p>
+      <p className="note">The tender pack, specification, pricing schedule and clarifications, plus site photos and maps. Private to you, up to 30 MB per file. The deadline and key dates are read as soon as you upload; AI reads PDF, Word, Excel and text files, not photos.</p>
       {error && <p className="err" style={{ fontSize: 13 }}>{error}</p>}
       {busy === 'dates' && <p className="note datenote">Reading the deadline and key dates from the documents…</p>}
       {dateNote && busy !== 'dates' && (
@@ -187,10 +194,30 @@ export function TenderFiles({ id }: { id: string }) {
         </div>
       )}
       {files && !files.length && !error && <p className="note">No documents yet. Upload the tender pack to start.</p>}
-      {files && files.length > 0 && (
+      {photos.length > 0 && (
+        <div className="photos mt">
+          <h3>Photos and maps <span className="note">({photos.length})</span></h3>
+          <ul>
+            {photos.map((f) => (
+              <li key={f.id}>
+                <button className="thumb" title={`Open ${f.name}`} onClick={() => (thumbs[f.id] ? window.open(thumbs[f.id], '_blank', 'noopener') : download(f))}>
+                  {thumbs[f.id] ? <img src={thumbs[f.id]} alt={f.name} loading="lazy" /> : <span className="thumb-x"><Icon name="map" size={22} /><span>{f.name.split('.').pop()?.toUpperCase()}</span></span>}
+                </button>
+                <div className="thumb-row">
+                  <span className="fname" title={f.name}>{f.name}</span>
+                  <button className="iconbtn" title={confirmDel === f.id ? 'Click again to delete' : 'Delete file'} aria-label={`Delete ${f.name}`} onClick={() => remove(f)}>
+                    <Icon name="trash" size={14} className={confirmDel === f.id ? 'risk' : ''} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {docs.length > 0 && (
         <>
           <ul className="files">
-            {files.map((f) => (
+            {docs.map((f) => (
               <li key={f.id}>
                 <input type="checkbox" aria-label={`Use ${f.name} for AI`} checked={picked[f.id] !== false} onChange={(e) => setPicked({ ...picked, [f.id]: e.target.checked })} />
                 <Icon name="file" size={16} />
