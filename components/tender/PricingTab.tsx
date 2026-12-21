@@ -3,6 +3,7 @@ import { Fragment, useRef, useState } from 'react';
 import { postJSON } from '@/lib/aiClient';
 import type { PriceItem, PriceScope, Tender } from '@/lib/types';
 import { downloadFile, rid, slug } from '@/lib/utils';
+import { itemQty } from '@/lib/takeoff';
 import { Icon } from '../Icon';
 import { useTender } from './useTender';
 
@@ -29,6 +30,9 @@ export function PricingTab({ id }: { id: string }) {
   const n = (s: PriceScope) => items.filter((x) => x.scope === s).length;
   const inScope = items.filter((x) => x.scope === 'in');
   const rated = inScope.filter((x) => x.rate != null && x.rate > 0).length;
+  const qtyOf = (x: PriceItem) => itemQty(t!, x.id);
+  const measured = inScope.filter((x) => qtyOf(x));
+  const total = measured.reduce((s, x) => s + (x.rate || 0) * (qtyOf(x)?.qty || 0), 0);
   const asksTime = /time charge|daywork|hourly|day rate/i.test(t.package?.instructions || '') ;
   const hasTime = items.some((x) => /^(hr|hrs|hour|day|days|week|wk)$/i.test(x.unit));
 
@@ -60,7 +64,10 @@ export function PricingTab({ id }: { id: string }) {
   }
 
   function exportCsv() {
-    const rows = [['Form', 'Section', 'Item', 'Description', 'Unit', 'Rate (£)', 'Note'], ...inScope.map((x) => [x.file, x.section, x.code, x.desc, x.unit, x.rate ?? '', x.note])];
+    const rows = [['Form', 'Section', 'Item', 'Description', 'Unit', 'Rate (£)', 'Measured quantity', 'Total (£)', 'Note'], ...inScope.map((x) => {
+      const q = qtyOf(x)?.qty;
+      return [x.file, x.section, x.code, x.desc, x.unit, x.rate ?? '', q ?? '', q != null && x.rate ? Math.round(q * x.rate * 100) / 100 : '', x.note];
+    })];
     const csv = rows.map((r) => r.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     downloadFile(slug(t!.title) + '_rates.csv', csv, 'text/csv');
   }
@@ -88,6 +95,7 @@ export function PricingTab({ id }: { id: string }) {
             <span><b>{n('out')}</b> out of scope</span>
             <span className="grow" />
             <span><b>{rated}</b> of {inScope.length} in-scope items rated</span>
+            {measured.length > 0 && <span><b>{measured.length}</b> measured · <b>{money(total)}</b> priced from measurements</span>}
           </div>
         )}
         {items.length > 0 && asksTime && !hasTime && (
@@ -112,7 +120,7 @@ export function PricingTab({ id }: { id: string }) {
           </div>
           {shown.length ? (
             <table className="price">
-              <thead><tr><th style={{ width: 96 }}>Item</th><th>Description</th><th style={{ width: 56 }}>Unit</th><th style={{ width: 140 }}>Scope</th><th style={{ width: 120 }}>Rate (£)</th><th style={{ width: 200 }}>Note</th></tr></thead>
+              <thead><tr><th style={{ width: 96 }}>Item</th><th>Description</th><th style={{ width: 56 }}>Unit</th><th style={{ width: 140 }}>Scope</th><th style={{ width: 120 }}>Rate (£)</th><th style={{ width: 110 }}>Measured</th><th style={{ width: 200 }}>Note</th></tr></thead>
               <tbody>
                 {shown.map((x) => {
                   const group = `${x.file} · ${x.section}`;
@@ -120,7 +128,7 @@ export function PricingTab({ id }: { id: string }) {
                   lastGroup = group;
                   return (
                     <Fragment key={x.id}>
-                      {head && <tr className="price-group"><td colSpan={6}>{x.section}<span className="note"> · {x.file}</span></td></tr>}
+                      {head && <tr className="price-group"><td colSpan={7}>{x.section}<span className="note"> · {x.file}</span></td></tr>}
                       <tr>
                         <td className="note">{x.code}</td>
                         <td>{x.desc}{x.reason && <div className="note">{x.reason}</div>}</td>
@@ -136,6 +144,13 @@ export function PricingTab({ id }: { id: string }) {
                               onBlur={(e) => { const v = e.target.value.trim(); set(x.id, { rate: v === '' ? null : Number(v) }, 300); }} />
                           )}
                         </td>
+                        <td>{(() => {
+                          const q = qtyOf(x);
+                          if (!q) return <span className="note">–</span>;
+                          return <span title={`From ${q.marks} measurement${q.marks === 1 ? '' : 's'} on the Measure tab${q.unscaled ? `; ${q.unscaled} without a scale left out` : ''}`}>
+                            <b>{q.qty.toLocaleString('en-GB')}</b>{x.rate ? <div className="note">{money(q.qty * x.rate)}</div> : null}{q.unscaled ? <div className="note">scale missing</div> : null}
+                          </span>;
+                        })()}</td>
                         <td><input defaultValue={x.note} aria-label={`Note for ${x.code}`} onBlur={(e) => e.target.value !== x.note && set(x.id, { note: e.target.value }, 300)} /></td>
                       </tr>
                     </Fragment>

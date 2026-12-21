@@ -146,6 +146,24 @@ export interface Risk {
 /** us: included in our price. contractor: provided by the main contractor (an attendance). */
 export interface Provision { id: string; item: string; by: 'us' | 'contractor'; source: string }
 
+/** A line of known length on a picture: how many of its pixels make a metre. */
+export interface Scale { pxPerM: number; pts: [number, number][]; metres: number }
+export type MarkKind = 'line' | 'area' | 'count';
+/** A length, area or count drawn on a picture, in the picture's own pixels. */
+export interface Mark {
+  id: string;
+  file: string;
+  kind: MarkKind;
+  pts: [number, number][];
+  label: string;
+  /** Multiplies the measured figure, such as 2 for both sides of a hedge or a depth in metres for a volume. */
+  factor: number;
+  color: string;
+  /** The pricing item this measures, for a package. */
+  item?: string;
+}
+export interface Takeoff { scales?: Record<string, Scale>; marks?: Mark[] }
+
 export interface Commercial { risks?: Risk[]; split?: Provision[]; read_at?: string }
 
 export interface Tender {
@@ -155,6 +173,7 @@ export interface Tender {
   package?: PackageInfo;
   pricing?: PriceItem[];
   commercial?: Commercial;
+  takeoff?: Takeoff;
   client_id: string | null;
   title: string;
   buyer: string;

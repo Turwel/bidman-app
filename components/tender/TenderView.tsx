@@ -18,13 +18,14 @@ import { SubmitTab } from './SubmitTab';
 import { ReportTab } from './ReportTab';
 import { PricingTab } from './PricingTab';
 import { CommercialTab } from './CommercialTab';
+import { MeasureTab } from './MeasureTab';
 
 const TABS = [
   ['overview', 'Overview'], ['decide', 'Bid / No-bid'], ['compliance', 'Compliance'], ['clarify', 'Clarifications'], ['plan', 'Plan'],
-  ['questions', 'Questions'], ['review', 'Review'], ['submit', 'Submit & learn'], ['report', 'Client'],
+  ['questions', 'Questions'], ['measure', 'Measure'], ['review', 'Review'], ['submit', 'Submit & learn'], ['report', 'Client'],
 ] as const;
 const PACKAGE_TABS = [
-  ['overview', 'Overview'], ['decide', 'Bid / No-bid'], ['pricing', 'Pricing'], ['commercial', 'Commercial'], ['compliance', 'Compliance'],
+  ['overview', 'Overview'], ['decide', 'Bid / No-bid'], ['pricing', 'Pricing'], ['measure', 'Measure'], ['commercial', 'Commercial'], ['compliance', 'Compliance'],
   ['clarify', 'Clarifications'], ['plan', 'Plan'], ['submit', 'Submit & learn'], ['report', 'Client'],
 ] as const;
 
@@ -48,7 +49,7 @@ export function TenderView({ id }: { id: string }) {
     overview: <OverviewTab id={id} />, decide: <DecideTab id={id} />, compliance: <ComplianceTab id={id} />, clarify: <ClarificationsTab id={id} />,
     plan: <PlanTab id={id} />, questions: <QuestionsTab id={id} />, review: <ReviewTab id={id} />,
     submit: <SubmitTab id={id} />, report: <ReportTab id={id} />,
-    pricing: <PricingTab id={id} />, commercial: <CommercialTab id={id} />,
+    pricing: <PricingTab id={id} />, commercial: <CommercialTab id={id} />, measure: <MeasureTab id={id} />,
   }[tabs.some(([k]) => k === tab) ? tab : 'overview'] ?? <OverviewTab id={id} />;
 
   return (
