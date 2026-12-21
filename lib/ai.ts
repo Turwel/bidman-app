@@ -182,6 +182,23 @@ RATES FIXED UNTIL: ${p.fixed_until || 'not given'}
 ${text}`;
   },
 
+  commercialMerge: (risks: { topic: string; detail: string; action: string }[], split: { item: string; by: string }[]) =>
+    `These risks and "who provides what" lines were read from several documents of one subcontract package, so many say the same thing. Group the ones that are about the same matter. ${STYLE}
+Rules:
+- Every number appears in exactly one group; a line with no match is a group of its own.
+- Give each risk group a short topic, one sentence of detail and one action, using only what its members say. Never add a fact, figure or date that no member states. If members differ, say so in the detail.
+- The action starts with "Allow for it in the rates", "Qualify the quote" or "Ask the contractor", as the members suggest.
+- Order risk groups most important first. Aim for about 12 to 18 risk groups and 15 to 25 split groups, but never merge different matters to reach that.
+- Join split lines only when they name the same thing; at most 4 lines a group. Keep every limit the members give in the item, such as "above Chapter 8", a level, a size or a time. Lines that differ in such a limit, or in who provides it, stay apart: "traffic management above Chapter 8" (contractor) and "traffic management up to Chapter 8" (us) are two groups.
+- Each split group keeps the "by" of its members.
+Return JSON: {"risks":[{"members":[1,4],"topic":"...","detail":"...","action":"..."}],"split":[{"members":[2,7],"item":"..."}]}
+
+RISKS:
+${risks.map((r, i) => `${i + 1}. ${r.topic}: ${r.detail} (${r.action})`).join('\n')}
+
+WHO PROVIDES WHAT:
+${split.map((s, i) => `${i + 1}. [${s.by}] ${s.item}`).join('\n')}`,
+
   pricingScope: (t: Tender, items: { section: string; code: string; desc: string; unit: string }[]) => {
     const p = t.package || {};
     return `You help a UK subcontractor prepare a quote for a package of works sent by a main contractor. The contractor's pricing form lists many items, often for several trades. Decide for each item whether it belongs to this package. ${STYLE}

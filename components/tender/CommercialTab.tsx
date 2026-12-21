@@ -17,6 +17,30 @@ const rank = (f: TenderFile) =>
       : /pricing info|pricing note|price/i.test(f.name) && !/\.xlsx$/i.test(f.name) ? 2 : 9;
 const LEVEL: Record<Risk['level'], [string, string]> = { high: ['High', 'x'], medium: ['Medium', 'w'], low: ['Low', ''] };
 const HAND = 'Added by hand';
+const ORDER = { high: 0, medium: 1, low: 2 } as const;
+type MergeReply = { risks: { members: number[]; topic: string; detail: string; action: string }[]; split: { members: number[]; item: string }[] };
+
+/**
+ * Joins risks and lines that say the same thing, as read from several documents. The wording of a group comes from AI;
+ * its level is the highest of its members, and its quote is one a member gave (a checked one first).
+ */
+async function mergeSimilar(risks: ReadRisk[], split: ReadSplit[]): Promise<{ risks: ReadRisk[]; split: ReadSplit[] }> {
+  if (risks.length + split.length < 2) return { risks, split };
+  const r = await postJSON<MergeReply>('/api/ai/commercial-merge', { risks, split });
+  const sources = (xs: { source: string }[]) => [...new Set(xs.flatMap((x) => x.source.split(', ')))].join(', ');
+  const mergedRisks = r.risks.map(({ members, topic, detail, action }) => {
+    const ms = members.map((n) => risks[n]);
+    if (ms.length === 1) return ms[0];
+    const best = ms.find((x) => x.checked && x.quote) || ms.find((x) => x.quote) || ms[0];
+    const level = ms.reduce((a, x) => (ORDER[x.level] < ORDER[a] ? x.level : a), ms[0].level);
+    return { level, topic: topic || best.topic, detail: detail || best.detail, action: action || best.action, quote: best.quote, checked: best.checked, source: sources(ms) };
+  });
+  const mergedSplit = r.split.map(({ members, item }) => {
+    const ms = members.map((n) => split[n]);
+    return ms.length === 1 ? ms[0] : { item: item || ms[0].item, by: ms[0].by, source: sources(ms) };
+  });
+  return { risks: mergedRisks.sort((a, b) => ORDER[a.level] - ORDER[b.level]), split: mergedSplit };
+}
 
 /** Risks in the contractor's terms and who provides what, read from the package documents. */
 export function CommercialTab({ id }: { id: string }) {
@@ -61,12 +85,38 @@ export function CommercialTab({ id }: { id: string }) {
     const now = latest.current?.commercial || {};
     const keepRisks = (now.risks || []).filter((x) => x.source === HAND);
     const keepSplit = (now.split || []).filter((x) => x.source === HAND);
-    const order = { high: 0, medium: 1, low: 2 };
-    const newRisks = dedupeSimilar(found, (x) => `${x.topic} ${x.detail}`, keepRisks.map((x) => `${x.topic} ${x.detail}`)).fresh
-      .sort((a, b) => order[a.level] - order[b.level]).map((x) => ({ ...x, id: rid() }));
-    const newSplit = dedupeSimilar(lines, (x) => x.item, keepSplit.map((x) => x.item)).fresh.map((x) => ({ ...x, id: rid() }));
+    let readRisks = dedupeSimilar(found, (x) => `${x.topic} ${x.detail}`, keepRisks.map((x) => `${x.topic} ${x.detail}`)).fresh;
+    let readSplit = dedupeSimilar(lines, (x) => x.item, keepSplit.map((x) => x.item)).fresh;
+    if (chosen.length > 1) {
+      setBusy('Joining what the documents repeat…');
+      try {
+        ({ risks: readRisks, split: readSplit } = await mergeSimilar(readRisks, readSplit));
+      } catch (e) {
+        skipped.push('Could not join repeated lines: ' + (e as Error).message);
+      }
+    }
+    const newRisks = readRisks.sort((a, b) => ORDER[a.level] - ORDER[b.level]).map((x) => ({ ...x, id: rid() }));
+    const newSplit = readSplit.map((x) => ({ ...x, id: rid() }));
     save({ commercial: { risks: [...keepRisks, ...newRisks], split: [...keepSplit, ...newSplit], read_at: new Date().toISOString() } }, 50);
     ws.toast(skipped.length ? 'Not read: ' + skipped.join('; ') : `${newRisks.length} risks and ${newSplit.length} lines found`);
+    setBusy('');
+  }
+
+  async function joinNow() {
+    setBusy('Joining what the documents repeat…');
+    try {
+      const now = latest.current?.commercial || {};
+      const read = (now.risks || []).filter((x) => x.source !== HAND);
+      const lines = (now.split || []).filter((x) => x.source !== HAND);
+      const m = await mergeSimilar(read.map(({ id: _id, ...x }) => x), lines.map(({ id: _id, ...x }) => x));
+      put({
+        risks: [...(now.risks || []).filter((x) => x.source === HAND), ...m.risks.map((x) => ({ ...x, id: rid() }))],
+        split: [...(now.split || []).filter((x) => x.source === HAND), ...m.split.map((x) => ({ ...x, id: rid() }))],
+      });
+      ws.toast(`Joined into ${m.risks.length} risks and ${m.split.length} lines`);
+    } catch (e) {
+      ws.toast('Could not join: ' + (e as Error).message);
+    }
     setBusy('');
   }
 
@@ -108,6 +158,7 @@ export function CommercialTab({ id }: { id: string }) {
       <div className="card mb">
         <div className="row">
           <h2 style={{ margin: 0 }} className="grow">Commercial terms</h2>
+          {risks.length > 15 && <button className="btn g s" onClick={joinNow} disabled={!!busy} title="Join risks and lines that say the same thing">Join repeated lines</button>}
           <button className="btn s" onClick={read} disabled={!!busy || !chosen.length}><Icon name="spark" size={15} />{busy ? 'Reading…' : risks.length || split.length ? 'Read again' : 'Read the terms'}</button>
         </div>
         <p className="note" style={{ margin: '4px 0 0' }}>
