@@ -164,6 +164,46 @@ Do not invent anything that is not in the text.
 TENDER TEXT:
 ${text.slice(0, 60000)}`,
 
+  commercial: (t: Tender, text: string) => {
+    const p = t.package || {};
+    return `You are a UK commercial manager advising a subcontractor before it quotes for a package sent by a main contractor. Read the document attached above and list what affects the subcontractor's price or risk. ${STYLE}
+1. "risks": terms that cost the subcontractor money or carry risk if not priced or qualified. Look for: how long rates are fixed against the length of the contract, price adjustment or indexation, payment terms and periods, pay-when-paid or pay-when-certified wording, retention, delay damages or liquidated damages, set-off and contra charges, fixed charges or penalties, indemnities and liability caps, insurance levels, back-to-back terms that pass the main contract down, accreditations, fleet, plant or staffing rules that add cost, working hours and out-of-hours work, and anything the subcontractor must provide at its own cost.
+   Level: "high" if it could cost a lot or cannot be priced; "medium" if it should be priced or qualified; "low" if it is worth noting.
+   Action: one of "Allow for it in the rates", "Qualify the quote", "Ask the contractor", with a few words on what to allow, qualify or ask.
+   Quote: the exact words from the document, under 30 words, copied word for word.
+2. "split": who provides what. Each line one thing, such as traffic management above Chapter 8, permits, welfare, barriers, lighting, PPE, parking, disposal or materials. "by": "contractor" if the main contractor provides it, "us" if it must be in the subcontractor's price.
+Rules: only what this document says; never invent figures, dates or terms; if the document is the end client's main contract, list only terms that would pass down to a subcontractor; at most 15 risks and 20 split lines, most important first.
+Return JSON: {"risks":[{"level":"high|medium|low","topic":"short label","detail":"one sentence","action":"...","quote":"..."}],"split":[{"item":"...","by":"us|contractor"}]}
+
+PACKAGE: ${[p.number, p.title].filter(Boolean).join(' ') || t.title}
+MAIN CONTRACTOR: ${p.contractor || t.buyer || 'not given'}
+RATES FIXED UNTIL: ${p.fixed_until || 'not given'}
+
+${text}`;
+  },
+
+  pricingScope: (t: Tender, items: { section: string; code: string; desc: string; unit: string }[]) => {
+    const p = t.package || {};
+    return `You help a UK subcontractor prepare a quote for a package of works sent by a main contractor. The contractor's pricing form lists many items, often for several trades. Decide for each item whether it belongs to this package. ${STYLE}
+Scope: "in" if it is normal work for this package's trade, as the package title and instructions describe it; "out" if it is clearly another trade's work; "check" if it could be either, or the instructions leave it unclear. Judge by the work described, not by the section name alone. Do not price anything.
+Reason: under 12 words.
+Return JSON: {"items":[{"n":item number,"scope":"in|out|check","reason":"..."}]}, one per item, in order.
+
+PACKAGE: ${[p.number, p.title].filter(Boolean).join(' ') || t.title}
+CONTRACTOR: ${p.contractor || t.buyer || 'not given'}
+WHAT TO PRICE: ${p.instructions || 'not given'}
+
+ITEMS:
+${items.map((x, i) => `${i + 1}. [${x.section}] ${x.code} ${x.desc} (${x.unit})`).join('\n')}`;
+  },
+
+  readPackage: (text: string) =>
+    `This is the package page from a main contractor's e-tendering portal, inviting a subcontractor to quote for a package of works. Pull out the details. Use only what the page says; use null for anything it does not give. ${STYLE}
+Return JSON: {"contractor":"the main contractor inviting quotes, as named or abbreviated on the page","end_client":"the contractor's own client, such as a council, if named","number":"package number, such as WP013","title":"package title without the number","project":"project name or reference","type":"package type, such as Sealed or Unsealed","released":"release date as YYYY-MM-DD","deadline":"the end date for returning quotes as YYYY-MM-DD","deadline_time":"its time as HH:MM, 24 hour","deadline_quote":"the words on the page that give the end date, copied exactly","fixed_until":"how long rates or prices must stay fixed, in the page's words","instructions":["short line for each thing the subcontractor is asked to price, provide or confirm"]}
+
+PAGE:
+${text.slice(0, 20000)}`,
+
   extractDetails: (text: string) =>
     `Read this UK tender document and pull out the key tender details. Use only what the document says.
 Return JSON: {"title":"tender or contract title","buyer":"contracting authority","value":estimated total contract value in pounds as a number,"deadline":"tender submission deadline as YYYY-MM-DD","deadline_time":"submission time as HH:MM, 24 hour","deadline_quote":"the words in the document that state the submission deadline, copied exactly","clarify_by":"last date for clarification questions as YYYY-MM-DD","clarify_quote":"the words that state the clarification deadline, copied exactly","portal":"e-tendering portal name or link","procedure":"procurement procedure, such as Open, Competitive Flexible or Restricted","weighting":"quality/price split such as 60/40, add social value if separate","contract_length":"initial term and any extension options","facts":["short line for each other key fact a bidder must know: clarification deadline, site visits, lots, TUPE, mobilisation date, insurance levels, framework or call-off rules, minimum turnover"]}

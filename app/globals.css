@@ -538,3 +538,21 @@ p.datenote { display: block; }
 .cover .note { font-size: 11.5px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cov-group li .grow { flex: 1; }
 .cov-link { width: auto; max-width: 240px; flex: none; font-size: 12.5px; padding: 4px 8px; }
+
+/* Packages: pricing forms */
+.price-sum { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin-top: 14px; font-size: 13.5px; color: var(--mut); }
+.price-sum b { color: var(--ink); font-size: 15px; }
+.price td { vertical-align: top; }
+.price td .note { font-size: 12px; }
+.price-group td { background: var(--chip); font-weight: 700; font-size: 13px; padding: 7px 10px; }
+
+/* Packages: commercial terms */
+.risks, .split { list-style: none; margin: 0; padding: 0; }
+.risks li { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.risks li:first-child { border-top: 0; }
+.risks li .pill { flex: none; margin-top: 1px; }
+.risk-act { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--acc); }
+.risk-q { margin-top: 4px; font-style: italic; }
+.split li { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.split li:first-child { border-top: 0; }
+.split-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }

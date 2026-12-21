@@ -100,8 +100,61 @@ export interface Clarification {
   source: string;
 }
 
+/** What the main contractor's portal says about a subcontract package. */
+export interface PackageInfo {
+  contractor?: string;
+  end_client?: string;
+  number?: string;
+  title?: string;
+  project?: string;
+  type?: string;
+  released?: string;
+  fixed_until?: string;
+  instructions?: string;
+  portal_text?: string;
+}
+
+/** in: part of this package. out: another trade's work. check: unclear, decide or ask. */
+export type PriceScope = 'in' | 'out' | 'check';
+export interface PriceItem {
+  id: string;
+  file: string;
+  section: string;
+  code: string;
+  desc: string;
+  unit: string;
+  scope: PriceScope;
+  reason: string;
+  /** Unit rate in pounds, entered by the bid manager or the client. Never set by AI. */
+  rate: number | null;
+  note: string;
+}
+
+export interface Risk {
+  id: string;
+  level: 'high' | 'medium' | 'low';
+  topic: string;
+  detail: string;
+  /** What to do: allow for it in the price, qualify the quote, or ask. */
+  action: string;
+  quote: string;
+  source: string;
+  /** The quote was found word for word in the document. */
+  checked: boolean;
+}
+
+/** us: included in our price. contractor: provided by the main contractor (an attendance). */
+export interface Provision { id: string; item: string; by: 'us' | 'contractor'; source: string }
+
+export interface Commercial { risks?: Risk[]; split?: Provision[]; read_at?: string }
+
 export interface Tender {
   id: string;
+  /** 'package' for a subcontract package from a main contractor; a public tender otherwise. */
+  kind?: 'tender' | 'package';
+  package?: PackageInfo;
+  pricing?: PriceItem[];
+  commercial?: Commercial;
   client_id: string | null;
   title: string;
   buyer: string;

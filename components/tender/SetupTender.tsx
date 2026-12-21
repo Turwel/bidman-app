@@ -101,7 +101,7 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
         return { found, facts };
       }),
       step('compliance', true, '', async () => { const r = await readStored<Req>('/api/ai/extract-compliance', 'items', files); notRead(r.skipped); return r.results; }),
-      step('questions', true, '', async () => { const r = await readStored<Qn>('/api/ai/extract-questions', 'questions', files); notRead(r.skipped); return r.results; }),
+      step('questions', cur.kind !== 'package', 'Subcontract packages have no quality questions', async () => { const r = await readStored<Qn>('/api/ai/extract-questions', 'questions', files); notRead(r.skipped); return r.results; }),
       step('checklist', !(cur.submission_list || []).length, 'Already has a checklist', async () => { const r = await readStored<Sub>('/api/ai/submission-checklist', 'items', files); notRead(r.skipped); return r.results; }),
       step('clarify', !(cur.clarifications || []).length, 'The clarification log already has items', async () => { const r = await readStored<Sug>('/api/ai/clarifications', 'items', mainFiles(files), { mode: 'suggest' }); notRead(r.skipped); return r.results; }),
     ]);
@@ -111,12 +111,14 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
     const patch: Partial<Tender> = {};
     if (details) {
       let n = 0;
-      for (const k of DETAIL_KEYS) {
+      // For a package the documents are mostly the end client's, so their title, buyer, value and dates are not the package's.
+      const keys = now.kind === 'package' ? DETAIL_KEYS.filter((k) => ['portal', 'contract_length'].includes(k)) : DETAIL_KEYS;
+      for (const k of keys) {
         const v = details.found[k];
         if (!empty(v) && empty(now[k as keyof Tender])) { (patch as Record<string, unknown>)[k] = k === 'value' ? Number(v) || 0 : v; n++; }
       }
       // A new tender starts with a 12:00 default time; when the date comes from the documents, so does the time.
-      if (patch.deadline && details.found.deadline_time && now.deadline_time !== details.found.deadline_time) { patch.deadline_time = String(details.found.deadline_time); n++; }
+      if (now.kind !== 'package' && patch.deadline && details.found.deadline_time && now.deadline_time !== details.found.deadline_time) { patch.deadline_time = String(details.found.deadline_time); n++; }
       // Key facts are added once; a later run would only reword them.
       const facts = String(now.notes || '').includes(FACTS_HEAD) ? [] : dedupeSimilar(details.facts, (x) => x, []).fresh;
       if (facts.length) patch.notes = [now.notes?.trim(), FACTS_HEAD + '\n' + facts.map((x) => '- ' + x).join('\n')].filter(Boolean).join('\n\n');

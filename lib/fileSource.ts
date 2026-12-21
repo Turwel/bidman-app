@@ -55,6 +55,22 @@ export async function fileDoc(ref: { tenderId: string; fileId: string } | { libr
   return { name, doc: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: text.slice(0, 400000) }, title: name } };
 }
 
+type Cell = string | number | boolean | Date | null;
+
+/** The sheets of a stored Excel tender file, as rows of cell values. Runs as the signed-in admin. */
+export async function fileSheets(tenderId: string, fileId: string): Promise<{ name: string; sheets: { sheet: string; rows: Cell[][] }[] }> {
+  const sb = supabaseServer();
+  const { data: f, error } = await sb.from('tender_files').select('name, path').eq('id', fileId).eq('tender_id', tenderId).single();
+  if (error || !f) throw new Error('File not found');
+  const name = String(f.name);
+  if (ext(name) !== 'xlsx') throw new Error(`${name}: pricing forms are read from Excel (.xlsx) files`);
+  const { data: blob, error: de } = await sb.storage.from(BUCKET).download(f.path);
+  if (de || !blob) throw new Error('Could not download the file: ' + (de?.message || 'empty'));
+  const { default: readXlsxFile } = await import('read-excel-file/node');
+  const sheets = await readXlsxFile(Buffer.from(await blob.arrayBuffer()));
+  return { name, sheets: sheets.map((s) => ({ sheet: s.sheet, rows: s.data as Cell[][] })) };
+}
+
 /** Reads {text}, {tenderId, fileId} or {libraryFileId} from an extraction request. */
 export async function sourceFrom(body: { text?: string; tenderId?: string; fileId?: string; libraryFileId?: string }): Promise<Source | null> {
   if (body.libraryFileId || (body.tenderId && body.fileId)) {

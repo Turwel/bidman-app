@@ -63,6 +63,8 @@ export function TenderFiles({ id }: { id: string }) {
    * offered, never changed without a click.
    */
   async function readKeyDates(list: TenderFile[]) {
+    // A package's deadline is the contractor's portal end date; its documents are mostly the end client's.
+    if (latest.current?.kind === 'package') return;
     const main = mainFiles(list).slice(0, 2);
     if (!main.length) return;
     setBusy('dates');
