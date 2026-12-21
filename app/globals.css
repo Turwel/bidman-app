@@ -515,3 +515,24 @@ main:has(.gl-wrap) { padding: 0; max-width: none; }
 p.datenote { display: block; }
 .datenote.ask { background: var(--warnbg); color: var(--warn); font-weight: 600; }
 .datenote > span { flex: 1 1 260px; }
+
+/* Requirement coverage */
+.cov-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--chip); margin: 14px 0 8px; }
+.cov-bar i { display: block; height: 100%; }
+.cv-covered { background: var(--acc); }
+.cv-partial { background: var(--warn); }
+.cv-missing { background: var(--risk); }
+.cv-unwritten { background: #9aa3b2; }
+.cv-document { background: #c9d1dc; }
+.cov-key { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12.5px; color: var(--mut); }
+.cov-key > span:not(.note) { display: inline-flex; align-items: center; gap: 6px; }
+.cov-key i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cov-key b { color: var(--ink); }
+.cov-gaps { margin-top: 14px; display: grid; gap: 14px; }
+.cov-group h3 { margin: 0 0 6px; font-size: 14px; }
+.cov-group ul, .cov-wait { list-style: none; margin: 0; padding: 0; }
+.cov-group li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.cov-group li .pill { flex: none; }
+.cov-wait li { padding: 3px 0; font-size: 13.5px; }
+.cover { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.cover .note { font-size: 11.5px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

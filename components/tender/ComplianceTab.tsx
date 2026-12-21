@@ -8,6 +8,7 @@ import { downloadFile, rid, slug } from '@/lib/utils';
 import { useTender } from './useTender';
 import { UploadButton } from '../UploadButton';
 import { dedupe, uploadAndRead } from '@/lib/tenderFiles';
+import { CoverageCheck, CoverPill } from './CoverageCheck';
 
 type Extracted = { requirement: string; section: string; type: string; evidence: string; pick: boolean };
 const CYCLE: CompStatus[] = ['todo', 'ok', 'flag', 'na'];
@@ -112,11 +113,13 @@ export function ComplianceTab({ id }: { id: string }) {
         )}
       </div>
 
+      {c.length > 0 && <CoverageCheck id={id} />}
+
       <div className="card scroll">
         {c.length ? (
           <>
             <table>
-              <thead><tr><th style={{ width: 50 }}>Status</th><th>Requirement</th><th style={{ width: 130 }}>Section</th><th style={{ width: 130 }}>Type</th><th style={{ width: 120 }}>Owner</th><th>Evidence / note</th><th style={{ width: 40 }} /></tr></thead>
+              <thead><tr><th style={{ width: 50 }}>Status</th><th>Requirement</th><th style={{ width: 170 }}>In the answers</th><th style={{ width: 130 }}>Section</th><th style={{ width: 130 }}>Type</th><th style={{ width: 120 }}>Owner</th><th>Evidence / note</th><th style={{ width: 40 }} /></tr></thead>
               <tbody>
                 {c.map((r, i) => (
                   <tr key={r.id || i}>
@@ -127,6 +130,7 @@ export function ComplianceTab({ id }: { id: string }) {
                       </button>
                     </td>
                     <td><input value={r.req} onChange={(e) => setItem('compliance', i, 'req', e.target.value)} /></td>
+                    <td>{r.status === 'na' ? <span className="note">Not applicable</span> : <CoverPill cover={r.cover} question={(t.questions || []).find((q) => q.id === r.cover?.q)?.title} />}</td>
                     <td><input value={r.section} onChange={(e) => setItem('compliance', i, 'section', e.target.value)} /></td>
                     <td><select value={r.type} onChange={(e) => setItem('compliance', i, 'type', e.target.value, 300)}>{COMP_TYPES.map((o) => <option key={o}>{o}</option>)}</select></td>
                     <td><input value={r.owner} onChange={(e) => setItem('compliance', i, 'owner', e.target.value)} /></td>

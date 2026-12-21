@@ -205,6 +205,8 @@ ${text.slice(0, 60000)}`,
     const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}${expiry(x)}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
     const lim = Number(q.limit) || 0;
     const clar = answeredFor(t, q.id).map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join('\n');
+    // Requirements the coverage check placed in this question.
+    const must = (t.compliance || []).filter((c) => c.cover?.q === q.id && c.cover.status !== 'document' && c.status !== 'na').map((c) => `- ${c.req}`).join('\n');
     return `You are an expert UK bid writer. Write the answer to this tender quality question for the bidding company. ${STYLE}
 Rules: answer exactly what is asked and follow the scoring criteria point by point; use clear headings or short paragraphs as fits a tender portal; be specific and evidence-led; weave in the win themes naturally; use only the facts and evidence given; where a specific fact is needed but not given, write a short placeholder in square brackets such as [number of operatives]; never invent statistics, clients, accreditations or quotes; after any sentence that relies on an evidence item, add that item's marker exactly as given, such as [E1], so the writer can check the source (markers do not count towards the word limit, and placeholders must never look like markers); ${lim ? `stay under ${Math.round(lim * 0.95)} words; the limit is strict, headings and placeholders count as words, so cover the criteria in fewer, tighter points rather than going over` : 'keep it concise'}. Output only the answer text.
 
@@ -214,6 +216,9 @@ QUESTION: ${q.title}
 SCORING CRITERIA: ${q.criteria || 'not given'}
 WIN THEMES: ${q.themes || 'none given'}
 FACTS AND NOTES: ${q.facts || 'none'}
+
+REQUIREMENTS THIS ANSWER MUST ADDRESS (mandatory items from the tender documents; show clearly how each is met, using placeholders where a fact is missing):
+${must || 'none listed'}
 
 BUYER CLARIFICATIONS (official answers from the buyer; where they differ from the tender documents or the notes, follow the clarification):
 ${clar || 'none'}
@@ -294,6 +299,31 @@ BUYER CLARIFICATIONS:
 ${clar || 'none'}
 
 ${answers}`;
+  },
+
+  coverage: (t: Tender, clientName: string, reqs: { req: string; section: string; type: string }[]) => {
+    const qs = (t.questions || [])
+      .map((q, i) => {
+        const a = stripMarkers(q.answer || '').trim();
+        return `QUESTION ${i + 1}: ${q.title}${q.criteria ? `\nCriteria: ${q.criteria.slice(0, 600)}` : ''}\nAnswer: ${a ? a.slice(0, 10000) : 'NOT WRITTEN YET'}`;
+      })
+      .join('\n\n');
+    return `You are a senior UK bid manager checking requirement coverage before a tender is submitted. Evaluators mark down, or exclude, responses that leave a mandatory requirement unaddressed. ${STYLE}
+For each numbered requirement decide:
+1. "kind": "answer" if the bidder must address it in the text of a written quality answer, such as a method, resource, standard of service, policy commitment or experience the buyer will evaluate; "document" if it is met by a returned document, form, declaration, signature, certificate, pricing schedule, portal step or a contract term the bidder simply accepts.
+2. "q": for kind "answer", the number of the question whose answer is the natural place to address it; 0 if no question fits. For kind "document", 0.
+3. "status": for kind "answer" with a written answer: "covered" if that answer clearly meets it, "partial" if it touches it without meeting it in full, "missing" if it does not address it. If the requirement is met clearly in a different answer, give that question's number and "covered". For an answer marked NOT WRITTEN YET, or kind "document", use "missing"; it is handled after.
+4. "note": under 20 words. For partial or missing, say what the answer must add. For covered, say where it is met. For document, name the document or form.
+Rules: judge only from the text given; do not assume content that is not written; placeholders in square brackets do not meet a requirement on their own; one result per requirement, in order.
+Return JSON: {"items":[{"n":requirement number,"kind":"answer|document","q":question number,"status":"covered|partial|missing","note":"..."}]}
+
+${tenderContext(t, clientName)}
+
+QUESTIONS AND ANSWERS:
+${qs || 'none'}
+
+REQUIREMENTS:
+${reqs.map((r, i) => `${i + 1}. [${r.type}${r.section ? ', ' + r.section : ''}] ${r.req.slice(0, 400)}`).join('\n')}`;
   },
 
   matchLibrary: (q: Question, items: LibraryItem[]) =>

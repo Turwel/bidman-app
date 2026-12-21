@@ -6,6 +6,7 @@ import type { Review, Tender } from '@/lib/types';
 import { words } from '@/lib/utils';
 import { useTender } from './useTender';
 import { ConsistencyCheck } from './ConsistencyCheck';
+import { CoverageCheck } from './CoverageCheck';
 
 export function ReviewTab({ id }: { id: string }) {
   const { t, save, setItem, ws } = useTender(id);
@@ -43,6 +44,7 @@ export function ReviewTab({ id }: { id: string }) {
           <button className="btn s" disabled={busy.all || !q.length} onClick={() => score(q.map((_, i) => i), 'all')}>{busy.all ? 'Scoring…' : 'Score all answers with AI'}</button>
         </div>
       </div>
+      <CoverageCheck id={id} />
       <ConsistencyCheck id={id} />
       <div className="card scroll">
         {q.length ? (

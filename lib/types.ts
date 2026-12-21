@@ -2,6 +2,10 @@ export type Stage = 'new' | 'qualify' | 'bid' | 'submitted' | 'won' | 'lost' | '
 export type CompStatus = 'todo' | 'ok' | 'flag' | 'na';
 export type QStatus = 'notstarted' | 'drafting' | 'review' | 'final';
 
+/** Whether a requirement is met in the written answers: from the coverage check. */
+export type CoverStatus = 'covered' | 'partial' | 'missing' | 'unwritten' | 'document';
+export interface Cover { status: CoverStatus; q: string; note: string; at: string }
+
 export interface ComplianceItem {
   id: string;
   req: string;
@@ -10,6 +14,7 @@ export interface ComplianceItem {
   owner: string;
   evidence: string;
   status: CompStatus;
+  cover?: Cover;
 }
 
 export interface Task {
