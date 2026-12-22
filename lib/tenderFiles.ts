@@ -18,6 +18,7 @@ const MISSING = 'File storage needs the 0003_tender_files migration. Run it in t
 const friendly = (msg: string) => (/tender_files|does not exist|schema cache|bucket not found/i.test(msg) ? MISSING : msg);
 const ext = (name: string) => name.toLowerCase().split('.').pop() || '';
 export const isImage = (name: string) => IMAGE_EXT.includes(ext(name));
+export const isPdf = (name: string) => ext(name) === 'pdf';
 export const canPreview = (name: string) => SHOWN.includes(ext(name));
 const safe = (name: string) => name.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, '_').slice(-120);
 

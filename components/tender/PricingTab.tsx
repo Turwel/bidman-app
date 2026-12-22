@@ -148,7 +148,7 @@ export function PricingTab({ id }: { id: string }) {
                           const q = qtyOf(x);
                           if (!q) return <span className="note">–</span>;
                           return <span title={`From ${q.marks} measurement${q.marks === 1 ? '' : 's'} on the Measure tab${q.unscaled ? `; ${q.unscaled} without a scale left out` : ''}`}>
-                            <b>{q.qty.toLocaleString('en-GB')}</b>{x.rate ? <div className="note">{money(q.qty * x.rate)}</div> : null}{q.unscaled ? <div className="note">scale missing</div> : null}
+                            <b>{q.qty.toLocaleString('en-GB')}</b>{q.margin > 2 && <span className="note"> ±{q.margin}%</span>}{x.rate ? <div className="note">{money(q.qty * x.rate)}</div> : null}{q.unscaled ? <div className="note">scale missing</div> : null}
                           </span>;
                         })()}</td>
                         <td><input defaultValue={x.note} aria-label={`Note for ${x.code}`} onBlur={(e) => e.target.value !== x.note && set(x.id, { note: e.target.value }, 300)} /></td>

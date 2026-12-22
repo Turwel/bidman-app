@@ -600,3 +600,18 @@ p.datenote { display: block; }
 .stored-docs .files { margin-top: 6px; max-height: 260px; overflow: auto; }
 .stored-docs .files li { padding: 6px 0; font-size: 13.5px; }
 .stored-docs .note { margin: 6px 0 0; }
+/* Measure: AI reading, scale check and approval */
+.pic .pic-x { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; aspect-ratio: 4 / 3; border-radius: 7px; background: var(--chip); color: var(--mut); }
+.pick-pics .pic i.wait { background: #b7791f; }
+.pick-pics .pic i.bad { background: var(--risk, #a63a2b); }
+.marks li.wait { border-style: dashed; }
+.scale-box > div { display: flex; gap: 8px; align-items: center; }
+.scale-box p { margin: 4px 0; }
+.scale-warn { font-size: 13px; font-weight: 600; color: #8a5a10; }
+.scale-box summary { font-size: 13px; cursor: pointer; }
+.scale-box ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.scale-box li { display: flex; gap: 8px; font-size: 12.5px; padding: 4px 0; border-top: 1px solid var(--line); }
+.marks .mark-n { flex-wrap: nowrap; }
+.marks .mark-n input { flex: 1; min-width: 0; width: auto; }
+.marks .mark-n .x { flex: none; }
+.marks li > .btn { width: auto; align-self: flex-start; margin-top: 6px; }

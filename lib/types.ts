@@ -147,9 +147,22 @@ export interface Risk {
 export interface Provision { id: string; item: string; by: 'us' | 'contractor'; source: string }
 
 /** A line of known length on a picture: how many of its pixels make a metre. */
-export interface Scale { pxPerM: number; pts: [number, number][]; metres: number }
+export interface Scale {
+  pxPerM: number;
+  /** The line drawn by hand and its length. Empty when AI set the scale. */
+  pts: [number, number][];
+  metres: number;
+  ai?: boolean;
+  /** How AI found it: a stated ratio on a PDF, a printed bar or dimension, or things of known size. */
+  source?: 'ratio' | 'printed' | 'objects';
+  /** How far a length may be out, in percent. */
+  margin?: number;
+  warn?: string;
+  refs?: ScaleRef[];
+}
+export interface ScaleRef { type: 'ratio' | 'bar' | 'dimension' | 'object'; what: string; metres: number; pxPerM: number }
 export type MarkKind = 'line' | 'area' | 'count';
-/** A length, area or count drawn on a picture, in the picture's own pixels. */
+/** A length, area or count drawn on a picture, in the picture's own pixels. `file` is the file id, with #page for a PDF. */
 export interface Mark {
   id: string;
   file: string;
@@ -161,8 +174,18 @@ export interface Mark {
   color: string;
   /** The pricing item this measures, for a package. */
   item?: string;
+  /** Parts cut out of an area, such as a lawn inside a planted border. */
+  holes?: [number, number][][];
+  /** Drawn by AI and not approved yet: left out of totals and pricing. */
+  ai?: boolean;
+  note?: string;
 }
-export interface Takeoff { scales?: Record<string, Scale>; marks?: Mark[] }
+export interface Takeoff {
+  scales?: Record<string, Scale>;
+  marks?: Mark[];
+  /** What AI said about each picture it has read. */
+  reads?: Record<string, { at: string; kind: string; note: string }>;
+}
 
 export interface Commercial { risks?: Risk[]; split?: Provision[]; read_at?: string }
 

@@ -33,22 +33,34 @@ export function markQty(m: Mark, s?: Scale | null): number | null {
   if (m.kind === 'count') return m.pts.length * f;
   if (!s || !(s.pxPerM > 0)) return null;
   if (m.kind === 'line') return (pathPx(m.pts) / s.pxPerM) * f;
-  return m.pts.length >= 3 ? (areaPx(m.pts) / (s.pxPerM * s.pxPerM)) * f : 0;
+  const cut = (m.holes || []).reduce((sum, h) => sum + areaPx(h), 0);
+  return m.pts.length >= 3 ? (Math.max(0, areaPx(m.pts) - cut) / (s.pxPerM * s.pxPerM)) * f : 0;
 }
 
 export const round = (n: number, kind: MarkKind) => (kind === 'count' ? Math.round(n * 100) / 100 : Math.round(n * 100) / 100);
 export const fmtQty = (n: number | null, kind: MarkKind) => (n == null ? 'set the scale' : `${round(n, kind).toLocaleString('en-GB')} ${UNIT[kind]}`);
 
-/** The quantity measured for a pricing item: the sum of the marks linked to it. Unscaled marks are left out and counted. */
-export function itemQty(t: Tender, itemId: string): { qty: number; marks: number; unscaled: number } | null {
+/** How far a quantity may be out, in percent: an area carries the scale's margin twice. */
+export const qtyMargin = (kind: MarkKind, s?: Scale | null) => (!s?.margin || kind === 'count' ? 0 : kind === 'area' ? s.margin * 2 : s.margin);
+
+/** Whether a pricing unit fits what a mark measures. */
+export function sameUnit(unit: string, kind: MarkKind) {
+  const u = unit.toLowerCase().replace(/\s/g, '');
+  if (kind === 'count') return /^(nr|no\.?|each|ea|item|tree|visit)$/.test(u);
+  if (kind === 'line') return /^(m|lm|linm|metre|m\.)$/.test(u);
+  return /^(m2|m²|sqm)$/.test(u);
+}
+
+/** The quantity measured for a pricing item: the sum of the approved marks linked to it. Unscaled marks are left out and counted. */
+export function itemQty(t: Tender, itemId: string): { qty: number; marks: number; unscaled: number; margin: number } | null {
   const tk = t.takeoff || {};
-  const ms = (tk.marks || []).filter((m) => m.item === itemId);
+  const ms = (tk.marks || []).filter((m) => m.item === itemId && !m.ai);
   if (!ms.length) return null;
-  let qty = 0, unscaled = 0;
+  let qty = 0, unscaled = 0, margin = 0;
   for (const m of ms) {
     const q = markQty(m, tk.scales?.[m.file]);
     if (q == null) unscaled++;
-    else qty += q;
+    else { qty += q; margin = Math.max(margin, qtyMargin(m.kind, tk.scales?.[m.file])); }
   }
-  return { qty: Math.round(qty * 100) / 100, marks: ms.length, unscaled };
+  return { qty: Math.round(qty * 100) / 100, marks: ms.length, unscaled, margin };
 }
