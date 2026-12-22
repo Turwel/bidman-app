@@ -304,7 +304,7 @@ ${text.slice(0, 60000)}`,
   draft: (t: Tender, clientName: string, q: Question, evidence: LibraryItem[], lessons = '') => {
     const todayIso = new Date().toISOString().slice(0, 10);
     const expiry = (x: LibraryItem) => (x.expires_on ? (x.expires_on < todayIso ? ` (EXPIRED on ${x.expires_on}: do not present it as current, use a placeholder for the renewed details)` : ` (valid until ${x.expires_on})`) : '');
-    const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}${expiry(x)}: ${String(x.body).slice(0, 2500)}`).join('\n\n');
+    const ev = evidence.map((x, i) => `[E${i + 1}] (${x.type}) ${x.title}${expiry(x)}: ${String(x.body).slice(0, 12000)}`).join('\n\n');
     const lim = Number(q.limit) || 0;
     const clar = answeredFor(t, q.id).map((c) => `- Q: ${c.question}\n  A: ${c.answer}`).join('\n');
     // Requirements the coverage check placed in this question.
