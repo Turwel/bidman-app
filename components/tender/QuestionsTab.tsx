@@ -5,7 +5,8 @@ import { postJSON, postStream } from '@/lib/aiClient';
 import { questionsPct } from '@/lib/metrics';
 import type { Question } from '@/lib/types';
 import { fromTender, isApproved } from '@/lib/upkeep';
-import { MARKER, rid, stripMarkers, words } from '@/lib/utils';
+import { fillCompany } from '@/lib/bidder';
+import { MARKER, PLACEHOLDER, rid, stripMarkers, words } from '@/lib/utils';
 import { useTender } from './useTender';
 import { LessonsCard } from './LessonsCard';
 import { Icon } from '../Icon';
@@ -24,7 +25,7 @@ type Proposal = { qid: string; text: string; start: number; end: number; whole: 
 
 const blankQ = (): Question => ({ id: rid(), title: '', weight: '', limit: '', status: 'notstarted', criteria: '', themes: '', facts: '', evidence: [], answer: '', review: {} });
 
-const placeholders = (s?: string) => (stripMarkers(s).match(/\[[^\]\n]{1,60}\]/g) || []).length;
+const placeholders = (s?: string) => (stripMarkers(s).match(PLACEHOLDER) || []).length;
 type Match = { id: string; score: number; reason: string };
 type Review = { score?: number | ''; strengths?: string[]; gaps?: string[] };
 
@@ -93,9 +94,15 @@ export function QuestionsTab({ id }: { id: string }) {
     setBusyEx(false);
   }
 
+  /** The evidence chosen for a question, or the library items AI rates 60 or more when none is chosen. */
+  async function evidenceFor(x: Question): Promise<string[]> {
+    if (x.evidence?.length || !lib.length) return x.evidence || [];
+    const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: x }).catch(() => ({ matches: [] as Match[] }));
+    return r.matches.filter((m) => m.score >= 60 && ws.library[m.id]).map((m) => m.id);
+  }
+
   /**
    * Drafts every question that has no answer yet, one after another.
-   * Where no evidence is chosen, it first picks the library items AI rates 60 or more.
    */
   async function draftAll() {
     const todo = q.map((x, i) => ({ x, i })).filter(({ x }) => x.title?.trim() && !x.answer?.trim());
@@ -111,13 +118,8 @@ export function QuestionsTab({ id }: { id: string }) {
       const base = qs[i];
       setBulk({ done, total: todo.length, title: base.title });
       try {
-        let evidence = base.evidence || [];
-        if (!evidence.length && lib.length) {
-          const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: base }).catch(() => ({ matches: [] as Match[] }));
-          evidence = r.matches.filter((m) => m.score >= 60 && ws.library[m.id]).slice(0, 3).map((m) => m.id);
-        }
-        const withEv = { ...base, evidence };
-        const text = await postStream('/api/ai/draft', { tenderId: id, question: withEv }, () => undefined);
+        const withEv = { ...base, evidence: await evidenceFor(base) };
+        const text = fillCompany(await postStream('/api/ai/draft', { tenderId: id, question: withEv }, () => undefined));
         qs = qs.map((y, j) => (j === i ? { ...withEv, answer: text, status: y.status === 'notstarted' ? 'drafting' : y.status } : y));
         save({ questions: qs }, 200);
         await snapshot({ ...withEv, answer: text }, 'AI draft (all questions)');
@@ -144,11 +146,12 @@ export function QuestionsTab({ id }: { id: string }) {
     const index = si;
     if (cur.answer?.trim()) await snapshot(cur, 'Before AI draft');
     try {
-      const text = await postStream('/api/ai/draft', { tenderId: id, question: cur }, (partial) => {
-        ws.saveTender(id, { questions: q.map((x, i) => (i === index ? { ...x, answer: partial } : x)) }, 60000);
-      });
-      save({ questions: q.map((x, i) => (i === index ? { ...x, answer: text, status: x.status === 'notstarted' ? 'drafting' : x.status } : x)) }, 200);
-      await snapshot({ ...q[index], answer: text }, 'AI draft');
+      const withEv = { ...cur, evidence: await evidenceFor(cur) };
+      const text = fillCompany(await postStream('/api/ai/draft', { tenderId: id, question: withEv }, (partial) => {
+        ws.saveTender(id, { questions: q.map((x, i) => (i === index ? { ...x, evidence: withEv.evidence, answer: partial } : x)) }, 60000);
+      }));
+      save({ questions: q.map((x, i) => (i === index ? { ...x, evidence: withEv.evidence, answer: text, status: x.status === 'notstarted' ? 'drafting' : x.status } : x)) }, 200);
+      await snapshot({ ...withEv, answer: text }, 'AI draft');
     } catch (e) {
       ws.toast('AI error: ' + (e as Error).message);
     }
@@ -189,7 +192,7 @@ export function QuestionsTab({ id }: { id: string }) {
   }
 
   async function copy() {
-    try { await navigator.clipboard.writeText(stripMarkers(cur?.answer)); ws.toast('Copied without source markers'); }
+    try { await navigator.clipboard.writeText(fillCompany(stripMarkers(cur?.answer))); ws.toast('Copied without source markers'); }
     catch { ws.toast('Copy blocked: select the text and copy manually'); }
   }
 

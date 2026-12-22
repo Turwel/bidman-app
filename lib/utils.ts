@@ -12,6 +12,8 @@ export const money = (v?: number | null) => (v ? '£' + Number(v).toLocaleString
 
 /** Source markers such as [E1] that AI drafts add after sentences that use library evidence. */
 export const MARKER = /\s?\[E(\d{1,2})\]/g;
+/** A gap left for the writer, such as [number of operatives]. Test after stripMarkers. */
+export const PLACEHOLDER = /\[[^\]\n]{1,400}\]/g;
 export const stripMarkers = (s?: string | null) => String(s || '').replace(MARKER, '');
 
 export const words = (s?: string | null) => (String(s || '').trim().match(/\S+/g) || []).length;

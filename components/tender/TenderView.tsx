@@ -65,7 +65,7 @@ export function TenderView({ id }: { id: string }) {
             {live && d != null ? (d < 0 ? 'Overdue · ' : `${d} days left · `) : 'Deadline '}{fmtDate(t.deadline)}{t.deadline_time ? ', ' + t.deadline_time : ''}
           </span>
         )}
-        {!pkg && <button className="btn g s" onClick={() => exportAnswersDocx(t, client).catch((e) => ws.toast('Export failed: ' + (e as Error).message))} disabled={!(t.questions || []).length} title="Download every answer as a Word document">
+        {!pkg && <button className="btn g s" onClick={() => exportAnswersDocx(t).catch((e) => ws.toast('Export failed: ' + (e as Error).message))} disabled={!(t.questions || []).length} title="Download every answer as a Word document">
           <Icon name="download" size={15} />Export Word
         </button>}
         <select value={t.stage} onChange={(e) => save({ stage: e.target.value as Stage }, 200)} style={{ width: 'auto' }} aria-label="Stage">

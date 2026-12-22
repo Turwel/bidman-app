@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminOrNull } from './auth';
 import { supabaseServer } from './supabase/server';
+import { BIDDER } from './bidder';
 import type { Tender } from './types';
 import { allLessons, lessonsFor, type PastLesson } from './lessons';
 
@@ -28,10 +29,10 @@ export async function loadLessons(t: Pick<Tender, 'id' | 'buyer'>, about = '', m
   return lessonsFor(t, allLessons((data as Tender[]) || []), about, max);
 }
 
+/** clientName is the bidding company named in AI prompts: for now always the library's own company. */
 export async function loadTender(id: string): Promise<{ tender: Tender; clientName: string }> {
   const sb = supabaseServer();
-  const { data, error } = await sb.from('tenders').select('*, clients(name)').eq('id', id).single();
+  const { data, error } = await sb.from('tenders').select('*').eq('id', id).single();
   if (error || !data) throw new Error('Tender not found');
-  const { clients, ...tender } = data as Tender & { clients: { name: string } | null };
-  return { tender: tender as Tender, clientName: clients?.name || '' };
+  return { tender: data as Tender, clientName: BIDDER.name };
 }
