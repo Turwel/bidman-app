@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { isImage, listFiles, type TenderFile } from '@/lib/tenderFiles';
+import { docKey, isImage, listFiles, type TenderFile } from '@/lib/tenderFiles';
 import { Icon } from '../Icon';
 import { mainFiles } from './SetupTender';
 
 /**
  * The tender documents already uploaded on the Overview tab, ticked for AI to read, so nothing is uploaded twice.
- * Main documents are ticked; blank templates, price sheets and pictures are not.
+ * Main documents are ticked; blank templates, price sheets and pictures are not. Documents in `done` were read before
+ * and are locked, so their items cannot be added twice.
  */
-export function StoredDocs({ id, busy, label, onRead }: { id: string; busy: boolean; label: string; onRead: (files: TenderFile[]) => void }) {
+export function StoredDocs({ id, busy, label, done, onRead }: { id: string; busy: boolean; label: string; done: Set<string>; onRead: (files: TenderFile[]) => void }) {
   const [docs, setDocs] = useState<TenderFile[] | null>(null);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
 
@@ -22,7 +23,7 @@ export function StoredDocs({ id, busy, label, onRead }: { id: string; busy: bool
   }, [id, busy]);
 
   if (!docs || !docs.length) return null;
-  const chosen = docs.filter((f) => picked[f.id]);
+  const chosen = docs.filter((f) => picked[f.id] && !done.has(docKey(f)));
   return (
     <div className="stored-docs">
       <div className="row">
@@ -34,8 +35,8 @@ export function StoredDocs({ id, busy, label, onRead }: { id: string; busy: bool
       <ul className="files">
         {docs.map((f) => (
           <li key={f.id}>
-            <input type="checkbox" aria-label={`Read ${f.name}`} checked={!!picked[f.id]} disabled={busy} onChange={(e) => setPicked({ ...picked, [f.id]: e.target.checked })} />
-            <Icon name="file" size={16} /><span className="fname">{f.name}</span>
+            <input type="checkbox" aria-label={`Read ${f.name}`} checked={!!picked[f.id] && !done.has(docKey(f))} disabled={busy || done.has(docKey(f))} onChange={(e) => setPicked({ ...picked, [f.id]: e.target.checked })} />
+            <Icon name="file" size={16} /><span className="fname">{f.name}</span>{done.has(docKey(f)) && <span className="pill ok" title="Its items are already listed here. Remove all of them to read it again.">Already read</span>}
           </li>
         ))}
       </ul>

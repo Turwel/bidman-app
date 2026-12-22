@@ -16,6 +16,8 @@ export interface ComplianceItem {
   evidence: string;
   status: CompStatus;
   cover?: Cover;
+  /** The document it was read from (see docKey), so the same document is not read twice. */
+  src?: string;
 }
 
 export interface Task {
@@ -35,6 +37,8 @@ export interface Review {
 
 export interface Question {
   id: string;
+  /** The document it was read from (see docKey). */
+  src?: string;
   title: string;
   weight: number | '';
   limit: number | '';

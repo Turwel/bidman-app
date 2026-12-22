@@ -10,7 +10,7 @@ import { useTender } from './useTender';
 import { LessonsCard } from './LessonsCard';
 import { Icon } from '../Icon';
 import { UploadButton } from '../UploadButton';
-import { dedupe, readStored, uploadAndRead, type TenderFile } from '@/lib/tenderFiles';
+import { dedupeSimilar, readKeys, readStored, sameQuestion, uploadAndRead, type TenderFile } from '@/lib/tenderFiles';
 import { StoredDocs } from './StoredDocs';
 import { AnswerHistory } from './AnswerHistory';
 import { saveVersion, type AnswerVersion } from '@/lib/versions';
@@ -61,9 +61,10 @@ export function QuestionsTab({ id }: { id: string }) {
     setBusyEx(true);
     try {
       const r = await postJSON<{ questions: Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>[] }>('/api/ai/extract-questions', { text: exText });
-      save({ questions: [...q, ...r.questions.map((x) => ({ ...blankQ(), ...x }))] }, 200);
+      const { fresh, dupes } = dedupeSimilar(r.questions, (x) => x.title, q.map((x) => x.title), sameQuestion);
+      if (fresh.length) save({ questions: [...q, ...fresh.map((x) => ({ ...blankQ(), ...x }))] }, 200);
       setExText('');
-      ws.toast(`${r.questions.length} questions added`);
+      ws.toast(`${fresh.length} questions added${dupes ? `. ${dupes} already listed, left out` : ''}`);
     } catch (e) {
       ws.toast('AI error: ' + (e as Error).message);
     }
@@ -75,10 +76,11 @@ export function QuestionsTab({ id }: { id: string }) {
     try {
       type Found = Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>;
       const stored = files.length > 0 && 'tender_id' in files[0];
-      const { results, skipped } = stored
+      const { results: read, from, skipped } = stored
         ? await readStored<Found>('/api/ai/extract-questions', 'questions', files as TenderFile[])
-        : await uploadAndRead<Found>('/api/ai/extract-questions', 'questions', id, files as File[]);
-      const { fresh, dupes } = dedupe(results, (x) => x.title, q.map((x) => x.title));
+        : await uploadAndRead<Found>('/api/ai/extract-questions', 'questions', id, files as File[], {}, readKeys(q));
+      const results = read.map((x, i) => ({ ...x, src: from[i] }));
+      const { fresh, dupes } = dedupeSimilar(results, (x) => x.title, q.map((x) => x.title), sameQuestion);
       if (fresh.length) save({ questions: [...q, ...fresh.map((x) => ({ ...blankQ(), ...x }))] }, 200);
       ws.toast([
         fresh.length ? `${fresh.length} questions added` : results.length ? 'No new questions' : 'No questions found',
@@ -265,7 +267,7 @@ export function QuestionsTab({ id }: { id: string }) {
       })()}
       <details className="ai" open={!q.length}>
         <summary><Icon name="spark" size={15} />Extract questions with AI</summary>
-        <StoredDocs id={id} busy={busyEx} label="Extract from ticked" onRead={extractFiles} />
+        <StoredDocs done={readKeys(q)} id={id} busy={busyEx} label="Extract from ticked" onRead={extractFiles} />
         <UploadButton label="Upload other files" busy={busyEx} onFiles={extractFiles} />
         <p className="note" style={{ margin: '8px 0' }}>Or paste the text:</p>
         <textarea rows={4} placeholder="Paste the quality questions or evaluation criteria" value={exText} onChange={(e) => setExText(e.target.value)} />

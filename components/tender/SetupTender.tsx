@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { postJSON } from '@/lib/aiClient';
-import { dedupeSimilar, readStored, sameQuestion, type TenderFile, isImage } from '@/lib/tenderFiles';
+import { dedupeSimilar, docKey, readKeys, readStored, sameQuestion, type TenderFile, isImage } from '@/lib/tenderFiles';
 import type { Clarification, ComplianceItem, Question, SubmitItem, Task, Tender } from '@/lib/types';
 import { rid } from '@/lib/utils';
 import { Icon } from '../Icon';
@@ -9,8 +9,8 @@ import { useTender } from './useTender';
 
 type DetailKey = 'title' | 'buyer' | 'value' | 'deadline' | 'deadline_time' | 'clarify_by' | 'portal' | 'procedure' | 'weighting' | 'contract_length';
 type Found = { details: Partial<Record<DetailKey, string | number>>; facts: string[] };
-type Req = { requirement: string; section: string; type: string; evidence: string };
-type Qn = Pick<Question, 'title' | 'weight' | 'limit' | 'criteria'>;
+type Req = { requirement: string; section: string; type: string; evidence: string; src?: string };
+type Qn = Pick<Question, 'title' | 'weight' | 'limit' | 'criteria' | 'src'>;
 type Sub = Omit<SubmitItem, 'id' | 'done'>;
 type Sug = { question: string; ref: string; source: string };
 
@@ -72,6 +72,9 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
     setState(Object.fromEntries(STEPS.map(([k]) => [k, ['wait', '']])));
     const cur = latest.current!;
     const skipped: string[] = [];
+    // Documents whose requirements or questions are already listed are not read for them again.
+    const forComp = files.filter((f) => !readKeys(cur.compliance).has(docKey(f)));
+    const forQs = files.filter((f) => !readKeys(cur.questions).has(docKey(f)));
     const notRead = (list: string[]) => { for (const s of list) if (!skipped.includes(s)) skipped.push(s); };
 
     // Each step reads every chosen file; the steps run side by side.
@@ -100,8 +103,17 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
         }
         return { found, facts };
       }),
-      step('compliance', true, '', async () => { const r = await readStored<Req>('/api/ai/extract-compliance', 'items', files); notRead(r.skipped); return r.results; }),
-      step('questions', cur.kind !== 'package', 'Subcontract packages have no quality questions', async () => { const r = await readStored<Qn>('/api/ai/extract-questions', 'questions', files); notRead(r.skipped); return r.results; }),
+      step('compliance', forComp.length > 0, 'These documents were already read', async () => {
+        const r = await readStored<Req>('/api/ai/extract-compliance', 'items', forComp);
+        notRead(r.skipped);
+        const found = r.results.map((x, i) => ({ ...x, src: r.from[i] }));
+        const have = (latest.current!.compliance || []).map((x) => x.req);
+        const { fresh } = dedupeSimilar(found, (x) => x.requirement, have);
+        if (!fresh.length || !have.length) return fresh;
+        const { covered } = await postJSON<{ covered: Record<number, string> }>('/api/ai/compliance-match', { have, found: fresh.map((x) => x.requirement) });
+        return fresh.filter((_, i) => !covered[i]);
+      }),
+      step('questions', cur.kind !== 'package' && forQs.length > 0, cur.kind === 'package' ? 'Subcontract packages have no quality questions' : 'These documents were already read', async () => { const r = await readStored<Qn>('/api/ai/extract-questions', 'questions', forQs); notRead(r.skipped); return r.results.map((x, i) => ({ ...x, src: r.from[i] })); }),
       step('checklist', !(cur.submission_list || []).length, 'Already has a checklist', async () => { const r = await readStored<Sub>('/api/ai/submission-checklist', 'items', files); notRead(r.skipped); return r.results; }),
       step('clarify', !(cur.clarifications || []).length, 'The clarification log already has items', async () => { const r = await readStored<Sug>('/api/ai/clarifications', 'items', mainFiles(files), { mode: 'suggest' }); notRead(r.skipped); return r.results; }),
     ]);
@@ -126,12 +138,12 @@ export function SetupTender({ id, files }: { id: string; files: TenderFile[] }) 
     }
     if (comp) {
       const { fresh } = dedupeSimilar(comp, (x) => x.requirement, (now.compliance || []).map((x) => x.req));
-      if (fresh.length) patch.compliance = [...(now.compliance || []), ...fresh.map((x): ComplianceItem => ({ id: rid(), req: x.requirement, section: x.section, type: x.type || 'Pass/fail', owner: '', evidence: x.evidence, status: 'todo' }))];
+      if (fresh.length) patch.compliance = [...(now.compliance || []), ...fresh.map((x): ComplianceItem => ({ id: rid(), req: x.requirement, section: x.section, type: x.type || 'Pass/fail', owner: '', evidence: x.evidence, status: 'todo', src: x.src }))];
       mark('compliance', 'done', fresh.length ? `${plural(fresh.length, 'requirement')} added` : 'Nothing new found');
     }
     if (qs) {
       const { fresh } = dedupeSimilar(qs, (x) => x.title, (now.questions || []).map((x) => x.title), sameQuestion);
-      if (fresh.length) patch.questions = [...(now.questions || []), ...fresh.map((x): Question => ({ id: rid(), title: x.title, weight: x.weight ?? '', limit: x.limit ?? '', status: 'notstarted', criteria: x.criteria || '', themes: '', facts: '', evidence: [], answer: '', review: {} }))];
+      if (fresh.length) patch.questions = [...(now.questions || []), ...fresh.map((x): Question => ({ id: rid(), title: x.title, weight: x.weight ?? '', limit: x.limit ?? '', status: 'notstarted', criteria: x.criteria || '', themes: '', facts: '', evidence: [], answer: '', review: {}, src: x.src }))];
       mark('questions', 'done', fresh.length ? `${plural(fresh.length, 'question')} added` : 'Nothing new found');
     }
     if (subs && !(now.submission_list || []).length) {

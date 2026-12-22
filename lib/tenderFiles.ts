@@ -27,18 +27,31 @@ export const fmtSize = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).to
 /** Lower case words only, for spotting the same question or requirement twice. */
 export const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** The same for the same document, even when it was uploaded again or downloaded as "name (1).pdf". */
+export const docKey = (f: { name: string; size: number }) => `${f.size}|${norm(f.name.replace(/\s*\(\d+\)(?=\.[^.]+$)/, ''))}`;
+
+/** The documents that these requirements or questions were read from. */
+export const readKeys = (rows?: { src?: string }[]) => new Set((rows || []).map((x) => x.src).filter((x): x is string => !!x));
+
 export async function listFiles(tenderId: string): Promise<TenderFile[]> {
   const { data, error } = await supabaseBrowser().from('tender_files').select('*').eq('tender_id', tenderId).order('created_at', { ascending: false });
   if (error) throw new Error(friendly(error.message));
   return (data as TenderFile[]) || [];
 }
 
-/** Uploads straight from the browser to private storage, so large files skip the app server. */
-export async function uploadFiles(tenderId: string, files: File[]): Promise<{ stored: TenderFile[]; skipped: string[] }> {
+/**
+ * Uploads straight from the browser to private storage, so large files skip the app server.
+ * A file the tender already has is not stored again: the one there is used, and its name is listed in `same`.
+ */
+export async function uploadFiles(tenderId: string, files: File[]): Promise<{ stored: TenderFile[]; skipped: string[]; same: string[] }> {
   const sb = supabaseBrowser();
   const stored: TenderFile[] = [];
   const skipped: string[] = [];
+  const same: string[] = [];
+  const have = new Map((await listFiles(tenderId).catch(() => [])).map((f) => [docKey(f), f]));
   for (const f of files) {
+    const there = have.get(docKey(f));
+    if (there) { same.push(f.name); if (!stored.includes(there)) stored.push(there); continue; }
     if (!FILE_ACCEPT.split(',').includes('.' + ext(f.name))) { skipped.push(`${f.name}: use PDF, Word (.docx), Excel (.xlsx), text or image files (JPG, PNG, HEIC, TIFF)`); continue; }
     if (f.size > MAX_MB * 1024 * 1024) { skipped.push(`${f.name}: larger than ${MAX_MB} MB, split it first`); continue; }
     const path = `${tenderId}/${Date.now()}-${safe(f.name)}`;
@@ -47,8 +60,9 @@ export async function uploadFiles(tenderId: string, files: File[]): Promise<{ st
     const { data, error } = await sb.from('tender_files').insert({ tender_id: tenderId, name: f.name, path, size: f.size, mime: f.type || '' }).select('*').single();
     if (error) { await sb.storage.from(BUCKET).remove([path]); skipped.push(`${f.name}: ${friendly(error.message)}`); continue; }
     stored.push(data as TenderFile);
+    have.set(docKey(f), data as TenderFile);
   }
-  return { stored, skipped };
+  return { stored, skipped, same };
 }
 
 export async function deleteFile(f: TenderFile): Promise<void> {
@@ -120,26 +134,29 @@ export async function fileLink(f: { path: string; name: string }): Promise<strin
   return data.signedUrl;
 }
 
-/** Asks an AI route to read each stored file in turn and gathers the arrays found under `key`. */
-export async function readStored<T>(url: string, key: string, files: TenderFile[], extra: Record<string, unknown> = {}): Promise<{ results: T[]; skipped: string[] }> {
+/** Asks an AI route to read each stored file in turn and gathers the arrays found under `key`. `from` gives each result's docKey. */
+export async function readStored<T>(url: string, key: string, files: TenderFile[], extra: Record<string, unknown> = {}): Promise<{ results: T[]; skipped: string[]; from: string[] }> {
   const results: T[] = [];
   const skipped: string[] = [];
+  const from: string[] = [];
   for (const f of files.filter((x) => !isImage(x.name))) {
     try {
       const r = await postJSON<Record<string, T[]>>(url, { ...extra, tenderId: f.tender_id, fileId: f.id });
       results.push(...(r[key] || []));
+      from.push(...(r[key] || []).map(() => docKey(f)));
     } catch (e) {
       skipped.push(`${f.name}: ${(e as Error).message}`);
     }
   }
-  return { results, skipped };
+  return { results, skipped, from };
 }
 
-/** Stores the chosen files, then has the AI read them. */
-export async function uploadAndRead<T>(url: string, key: string, tenderId: string, files: File[], extra: Record<string, unknown> = {}) {
+/** Stores the chosen files, then has the AI read them, leaving out documents in `done` (see readKeys). */
+export async function uploadAndRead<T>(url: string, key: string, tenderId: string, files: File[], extra: Record<string, unknown> = {}, done: Set<string> = new Set()) {
   const up = await uploadFiles(tenderId, files);
-  const r = await readStored<T>(url, key, up.stored, extra);
-  return { results: r.results, skipped: [...up.skipped, ...r.skipped], stored: up.stored };
+  const again = up.stored.filter((f) => done.has(docKey(f)));
+  const r = await readStored<T>(url, key, up.stored.filter((f) => !again.includes(f)), extra);
+  return { results: r.results, from: r.from, skipped: [...up.skipped, ...again.map((f) => `${f.name}: already read, so not read again`), ...r.skipped], stored: up.stored };
 }
 
 const STOP = new Set('the and of at a an to for with in on by be must least all each any per from or as is are will our your their this that quality answer answers score scored word words limit question'.split(' '));

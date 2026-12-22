@@ -167,6 +167,19 @@ Do not invent anything that is not in the text.
 TENDER TEXT:
 ${text.slice(0, 60000)}`,
 
+  complianceMatch: (have: string[], found: string[]) =>
+    `Two lists of requirements come from the same UK tender. Find each FOUND line that is already covered, so nothing is listed twice.
+A FOUND line is covered when one line in HAVE, or an earlier line in FOUND, already asks the bidder for the same thing, even in other words or as part of a longer line. "Response to Question 3: Contract team" is covered by "Answer Question 3: Provide details of the contract manager and staff".
+It is NOT covered when it adds anything a bidder would have to do, prove or meet: another figure, date, address, document, scored section or condition. When unsure, treat it as not covered.
+
+HAVE:
+${have.map((x, i) => `H${i + 1}. ${x}`).join('\n') || 'none'}
+
+FOUND:
+${found.map((x, i) => `F${i + 1}. ${x}`).join('\n')}
+
+Return JSON listing only the covered FOUND lines: {"covered":[{"found":1,"by":"H3"}]}`,
+
   commercial: (t: Tender, text: string) => {
     const p = t.package || {};
     return `You are a UK commercial manager advising a subcontractor before it quotes for a package sent by a main contractor. Read the document attached above and list what affects the subcontractor's price or risk. ${STYLE}

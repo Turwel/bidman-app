@@ -56,12 +56,13 @@ export function TenderFiles({ id }: { id: string }) {
 
   async function upload(list: File[]) {
     setBusy('upload');
-    const { stored, skipped } = await uploadFiles(id, list);
+    const { stored, skipped, same } = await uploadFiles(id, list);
+    const added = stored.filter((f) => !(files || []).some((x) => x.id === f.id));
     if (skipped.length) ws.toast('Not uploaded: ' + skipped.join('; '));
-    else ws.toast(`${stored.length} file${stored.length === 1 ? '' : 's'} saved`);
+    else ws.toast([added.length || !same.length ? `${added.length} file${added.length === 1 ? '' : 's'} saved` : '', same.length ? `Already uploaded, not added again: ${same.join(', ')}` : ''].filter(Boolean).join('. '));
     setBusy('');
     load();
-    if (stored.some((f) => !isImage(f.name))) await readKeyDates(stored);
+    if (added.some((f) => !isImage(f.name))) await readKeyDates(added);
   }
 
   /**

@@ -7,11 +7,12 @@ import type { CompStatus, ComplianceItem } from '@/lib/types';
 import { downloadFile, rid, slug } from '@/lib/utils';
 import { useTender } from './useTender';
 import { UploadButton } from '../UploadButton';
-import { dedupe, readStored, uploadAndRead, type TenderFile } from '@/lib/tenderFiles';
+import { dedupeSimilar, readKeys, readStored, uploadAndRead, type TenderFile } from '@/lib/tenderFiles';
 import { StoredDocs } from './StoredDocs';
 import { CoverageCheck, CoverPill } from './CoverageCheck';
 
-type Extracted = { requirement: string; section: string; type: string; evidence: string; pick: boolean };
+type Extracted = { requirement: string; section: string; type: string; evidence: string; src?: string; pick: boolean; same?: string };
+type Found = Omit<Extracted, 'pick' | 'same'>;
 const CYCLE: CompStatus[] = ['todo', 'ok', 'flag', 'na'];
 const blank = (): ComplianceItem => ({ id: rid(), req: '', section: '', type: 'Pass/fail', owner: '', evidence: '', status: 'todo' });
 
@@ -22,6 +23,7 @@ export function ComplianceTab({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   if (!t) return null;
   const c = t.compliance || [];
+  const done = readKeys(c);
   const pct = compliancePct(c);
   const flags = c.filter((x) => x.status === 'flag').length;
   const todo = c.filter((x) => !x.status || x.status === 'todo').length;
@@ -40,8 +42,8 @@ export function ComplianceTab({ id }: { id: string }) {
   async function extractFiles(files: File[]) {
     setBusy(true);
     try {
-      const { results, skipped } = await uploadAndRead<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', id, files);
-      showFound(results, skipped);
+      const { results, from, skipped } = await uploadAndRead<Found>('/api/ai/extract-compliance', 'items', id, files, {}, done);
+      await showFound(results.map((x, i) => ({ ...x, src: from[i] })), skipped);
     } catch (e) {
       ws.toast('Could not read the files: ' + (e as Error).message);
     }
@@ -51,19 +53,29 @@ export function ComplianceTab({ id }: { id: string }) {
   async function readDocs(files: TenderFile[]) {
     setBusy(true);
     try {
-      const { results, skipped } = await readStored<Omit<Extracted, 'pick'>>('/api/ai/extract-compliance', 'items', files);
-      showFound(results, skipped);
+      const { results, from, skipped } = await readStored<Found>('/api/ai/extract-compliance', 'items', files);
+      await showFound(results.map((x, i) => ({ ...x, src: from[i] })), skipped);
     } catch (e) {
       ws.toast('Could not read the files: ' + (e as Error).message);
     }
     setBusy(false);
   }
 
-  /** Lists new requirements for review, leaving out any already in the matrix. */
-  function showFound(found: Omit<Extracted, 'pick'>[], skipped: string[]) {
-    const { fresh, dupes } = dedupe(found, (x) => x.requirement, c.map((x) => x.req));
-    setItems(fresh.map((x) => ({ ...x, pick: true })));
+  /** Lists new requirements for review. Ones already in the matrix are left out, or shown unticked when only the words differ. */
+  async function showFound(found: Found[], skipped: string[]) {
+    const have = c.map((x) => x.req);
+    const { fresh, dupes } = dedupeSimilar(found, (x) => x.requirement, have);
+    let covered: Record<number, string> = {};
+    let unchecked = false;
+    if (fresh.length && have.length) {
+      try { covered = (await postJSON<{ covered: Record<number, string> }>('/api/ai/compliance-match', { have, found: fresh.map((x) => x.requirement) })).covered; }
+      catch { unchecked = true; }
+    }
+    setItems(fresh.map((x, i) => ({ ...x, pick: !covered[i], ...(covered[i] ? { same: covered[i] } : {}) })));
+    const n = Object.keys(covered).length;
     const notes = [
+      unchecked ? 'Could not check for repeats in other words: look through the list before adding' : '',
+      n ? `${n} already listed in other words, left unticked` : '',
       dupes ? `${dupes} already in the matrix or repeated, left out` : '',
       skipped.length ? 'Not read: ' + skipped.join('; ') : '',
       !found.length && !skipped.length ? 'No requirements found' : '',
@@ -74,8 +86,8 @@ export function ComplianceTab({ id }: { id: string }) {
   async function extract() {
     setBusy(true);
     try {
-      const r = await postJSON<{ items: Omit<Extracted, 'pick'>[] }>('/api/ai/extract-compliance', { text });
-      showFound(r.items, []);
+      const r = await postJSON<{ items: Found[] }>('/api/ai/extract-compliance', { text });
+      await showFound(r.items, []);
     } catch (e) {
       ws.toast('AI error: ' + (e as Error).message);
     }
@@ -83,7 +95,7 @@ export function ComplianceTab({ id }: { id: string }) {
   }
 
   function addPicked() {
-    const add = (items || []).filter((x) => x.pick).map((x) => ({ ...blank(), req: x.requirement, section: x.section, type: x.type || 'Pass/fail', evidence: x.evidence }));
+    const add = (items || []).filter((x) => x.pick).map((x) => ({ ...blank(), req: x.requirement, section: x.section, type: x.type || 'Pass/fail', evidence: x.evidence, ...(x.src ? { src: x.src } : {}) }));
     save({ compliance: [...c, ...add] }, 200);
     setItems(null);
     setText('');
@@ -107,7 +119,7 @@ export function ComplianceTab({ id }: { id: string }) {
       <div className="ai mb">
         <h3>Extract requirements with AI</h3>
         <p className="note">Read the tender documents already uploaded, upload new ones, or paste the PSQ, ITT instructions or specification text. AI lists every pass/fail and mandatory item for you to check.</p>
-        <StoredDocs id={id} busy={busy} label="Extract from ticked documents" onRead={readDocs} />
+        <StoredDocs id={id} busy={busy} label="Extract from ticked documents" done={done} onRead={readDocs} />
         <div className="row" style={{ marginBottom: 8 }}><UploadButton label="Upload other files" busy={busy} onFiles={extractFiles} /><span className="note">Up to 30 MB each. Files are kept under Overview.</span></div>
         <textarea rows={5} placeholder="Paste tender text here" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="row" style={{ marginTop: 8 }}>
@@ -118,7 +130,7 @@ export function ComplianceTab({ id }: { id: string }) {
             {items.map((r, i) => (
               <label key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 500, color: 'var(--ink)', fontSize: 14, margin: '6px 0' }}>
                 <input type="checkbox" checked={r.pick} style={{ width: 20, height: 20, flex: 'none' }} onChange={(e) => setItems(items.map((x, k) => (k === i ? { ...x, pick: e.target.checked } : x)))} />
-                <span><b>{r.requirement}</b> <span className="note">{r.section} · {r.type}</span>{r.evidence && <><br /><span className="note">Evidence: {r.evidence}</span></>}</span>
+                <span><b>{r.requirement}</b> <span className="note">{r.section} · {r.type}</span>{r.evidence && <><br /><span className="note">Evidence: {r.evidence}</span></>}{r.same && <><br /><span className="note"><b>Already listed as:</b> {r.same}</span></>}</span>
               </label>
             ))}
             <button className="btn s" onClick={addPicked}>Add selected to matrix</button>
