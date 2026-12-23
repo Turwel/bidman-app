@@ -97,11 +97,17 @@ export function QuestionsTab({ id }: { id: string }) {
     setBusyEx(false);
   }
 
-  /** The evidence chosen for a question, or the library items AI rates 60 or more when none is chosen. */
+  /**
+   * The evidence for a new draft: what is chosen, or the library items AI rates 60 or more when none is.
+   * Another department's items make way for this department's, unless they were ticked by hand.
+   */
   async function evidenceFor(x: Question): Promise<string[]> {
-    if (x.evidence?.length || !lib.length) return x.evidence || [];
-    const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: x, departments: t?.departments }).catch(() => ({ matches: [] as Match[] }));
-    return r.matches.filter((m) => m.score >= 60 && ws.library[m.id]).map((m) => m.id);
+    const chosen = x.evidence || [];
+    const keep = chosen.filter((e) => x.picked?.includes(e) || (ws.library[e] && fits(ws.library[e])));
+    if (!lib.length || (chosen.length && keep.length === chosen.length)) return chosen;
+    const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: x, departments: t?.departments });
+    const found = r.matches.filter((m) => m.score >= 60 && ws.library[m.id]).map((m) => m.id);
+    return Array.from(new Set([...keep, ...found])).slice(0, Math.max(5, keep.length));
   }
 
   /**
@@ -155,6 +161,8 @@ export function QuestionsTab({ id }: { id: string }) {
       }));
       save({ questions: q.map((x, i) => (i === index ? { ...x, evidence: withEv.evidence, answer: text, status: x.status === 'notstarted' ? 'drafting' : x.status } : x)) }, 200);
       await snapshot({ ...withEv, answer: text }, 'AI draft');
+      const out = (cur.evidence || []).filter((e) => !withEv.evidence.includes(e)).length;
+      if (out) ws.toast(`Drafted with this department's evidence: ${out} ${out === 1 ? 'item' : 'items'} from another department replaced`);
     } catch (e) {
       ws.toast('AI error: ' + (e as Error).message);
     }
@@ -290,7 +298,12 @@ export function QuestionsTab({ id }: { id: string }) {
   const ph = placeholders(cur.answer);
   const set = (k: keyof Question, v: unknown, d?: number) => setItem('questions', si, k, v, d);
   const evidence = cur.evidence || [];
-  const toggleEvidence = (eid: string) => set('evidence', evidence.includes(eid) ? evidence.filter((e) => e !== eid) : [...evidence, eid], 300);
+  const toggleEvidence = (eid: string) => {
+    const flip = (list: string[], on: boolean) => (on ? [...list.filter((e) => e !== eid), eid] : list.filter((e) => e !== eid));
+    const on = !evidence.includes(eid);
+    save({ questions: q.map((x, i) => (i === si ? { ...x, evidence: flip(evidence, on), picked: flip(x.picked || [], on) } : x)) }, 300);
+  };
+  const others = evidence.filter((e) => ws.library[e] && !fits(ws.library[e]) && !cur.picked?.includes(e)).length;
   const used = Array.from(new Set(Array.from(String(cur.answer || '').matchAll(MARKER)).map((m) => Number(m[1])))).sort((a, b) => a - b);
   const curMatches = matches[cur.id];
   const rv = (cur.review || {}) as Review;
@@ -417,10 +430,11 @@ export function QuestionsTab({ id }: { id: string }) {
           {evidence.length > 0 && (
             <div className="chips" style={{ margin: '10px 0' }}>
               {evidence.map((eid, i) => ws.library[eid] && (
-                <button key={eid} className="chipb on" aria-pressed="true" title="Remove from evidence" onClick={() => toggleEvidence(eid)}>[E{i + 1}] {ws.library[eid].title}</button>
+                <button key={eid} className="chipb on" aria-pressed="true" title="Remove from evidence" onClick={() => toggleEvidence(eid)}>[E{i + 1}] {ws.library[eid].title}{!fits(ws.library[eid]) && <span className="note"> ({departmentNames(ws.library[eid].departments)})</span>}</button>
               ))}
             </div>
           )}
+          {others > 0 && <p className="note">{others === 1 ? '1 item belongs' : `${others} items belong`} to another department. Draft with AI replaces {others === 1 ? 'it' : 'them'} with this department&apos;s items. To keep one, remove it and tick it again below.</p>}
           <button className="btn g s" style={{ marginTop: 10 }} onClick={findMatches} disabled={matching || !lib.length}><Icon name="search" size={14} />{matching ? 'Searching the library…' : 'Suggest from library'}</button>
           {curMatches && curMatches.length > 0 && (
             <div className="matches">

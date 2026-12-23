@@ -47,6 +47,8 @@ export interface Question {
   themes: string;
   facts: string;
   evidence: string[];
+  /** Evidence ticked by hand: kept on a new draft even when it is another department's. */
+  picked?: string[];
   answer: string;
   review: Review;
   /** The buyer's score after the result, out of buyer_max, and their comment. */
