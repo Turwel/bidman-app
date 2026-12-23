@@ -1,6 +1,7 @@
 'use client';
 import type { Tender } from './types';
 import { BIDDER, fillCompany } from './bidder';
+import { download } from './download';
 import { fmtDate, slug, stripMarkers, words } from './utils';
 
 /**
@@ -81,13 +82,5 @@ export async function exportAnswersDocx(t: Tender) {
       children,
     }],
   });
-  const blob = await Packer.toBlob(doc);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${slug(t.title)}_answers.docx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  download(await Packer.toBlob(doc), `${slug(t.title)}_answers.docx`);
 }

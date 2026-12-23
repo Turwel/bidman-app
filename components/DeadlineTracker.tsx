@@ -1,36 +1,35 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
+import { deadlineRows, timeLeft, urgency } from '@/lib/deadlines';
+import { exportDeadlinesDocx } from '@/lib/exportDeadlines';
 import { questionsPct, tasksPct } from '@/lib/metrics';
 import type { Tender } from '@/lib/types';
-import { daysTo, fmtDate } from '@/lib/utils';
-
-const DAY = 864e5;
-const day = (d: string) => new Date(d.slice(0, 10) + 'T00:00:00').getTime();
-const clamp = (n: number) => Math.max(0, Math.min(100, n));
-
-/** How close the deadline is: risk inside 3 days, a warning inside 14, otherwise on track. */
-const urgency = (d: number) => (d < 0 ? 'over' : d <= 3 ? 'risk' : d <= 14 ? 'warn' : 'ok');
-const left = (d: number) => (d < 0 ? 'Overdue' : d === 0 ? 'Due today' : d === 1 ? '1 day left' : `${d} days left`);
+import { fmtDate } from '@/lib/utils';
+import { Icon } from './Icon';
 
 /**
  * One line per live tender: the time from when it was opened to its submission deadline, with today marked,
  * the clarification cut-off as a milestone, and how far the answers and tasks have got.
  */
 export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; clientName: (id: string | null) => string }) {
-  const now = Date.now();
-  const rows = tenders
-    .filter((t) => t.deadline)
-    .map((t) => {
-      const end = day(t.deadline!);
-      // Start from when the tender was opened; a tender opened on its deadline day still gets a visible span.
-      const start = Math.min(day(t.created_at || new Date(now).toISOString()), end - DAY);
-      const span = end - start;
-      const d = daysTo(t.deadline)!;
-      const clar = t.clarify_by ? clamp(((day(t.clarify_by) - start) / span) * 100) : null;
-      return { t, d, used: clamp(((now - start) / span) * 100), clar, start };
-    })
-    .sort((a, b) => a.d - b.d);
+  const [picking, setPicking] = useState(false);
+  // Only the choices the user changed: a tender with a deadline is in the report unless unticked.
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const rows = deadlineRows(tenders);
   const undated = tenders.filter((t) => !t.deadline);
+  const isIn = (t: Tender) => picked[t.id] ?? !!t.deadline;
+  const chosen = [...rows.map((r) => r.t), ...undated].filter(isIn);
+
+  async function exportReport() {
+    setBusy(true);
+    setError('');
+    try { await exportDeadlinesDocx(chosen); setPicking(false); }
+    catch (e) { setError('Export failed: ' + (e as Error).message); }
+    setBusy(false);
+  }
 
   return (
     <section className="card dl">
@@ -45,7 +44,26 @@ export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; cl
           <span><i className="risk" />Within 3 days</span>
           <span><i className="mk" />Clarifications close</span>
         </div>
+        {tenders.length > 0 && (
+          <button className="btn g s" aria-expanded={picking} onClick={() => setPicking(!picking)}><Icon name="download" size={15} />Export report</button>
+        )}
       </div>
+      {picking && (
+        <div className="dl-pick">
+          <b>Tenders in the report</b>
+          {[...rows.map((r) => r.t), ...undated].map((t) => (
+            <label key={t.id}>
+              <input type="checkbox" checked={isIn(t)} onChange={(e) => setPicked({ ...picked, [t.id]: e.target.checked })} />
+              <span>{t.title}<span className="note"> · {t.deadline ? fmtDate(t.deadline) : 'no deadline yet'}</span></span>
+            </label>
+          ))}
+          <div className="row">
+            <button className="btn s" onClick={exportReport} disabled={busy || !chosen.length}>{busy ? 'Preparing…' : `Download Word report (${chosen.length})`}</button>
+            <button className="btn g s" onClick={() => setPicking(false)}>Cancel</button>
+            {error && <span className="risk" role="alert">{error}</span>}
+          </div>
+        </div>
+      )}
 
       {rows.length ? (
         <ul className="dl-rows">
@@ -81,7 +99,7 @@ export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; cl
                   </div>
                 </div>
                 <div className="dl-meta">
-                  <span className="dl-days">{left(d)}</span>
+                  <span className="dl-days">{timeLeft(d)}</span>
                   <span className="note">
                     {answers != null ? `Answers ${answers}%` : 'No questions yet'}
                     {tasks != null ? ` · Tasks ${tasks}%` : ''}
