@@ -2,6 +2,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { bidScore, compliancePct, predictedQuality, questionsPct, tasksPct } from '@/lib/metrics';
+import { departmentLabel, suggestDepartments } from '@/lib/departments';
+import { DepartmentPicker } from '../Departments';
 import type { Tender } from '@/lib/types';
 import { fmtDate } from '@/lib/utils';
 import { useTender } from './useTender';
@@ -15,6 +17,8 @@ export function OverviewTab({ id }: { id: string }) {
   const [confirmDel, setConfirmDel] = useState(false);
   if (!t) return null;
   const p = predictedQuality(t.questions);
+
+  const guess = t.departments?.length ? [] : suggestDepartments(t.title, t.buyer);
 
   const fld = (f: Field, label: string, type = 'text') => (
     <div>
@@ -65,6 +69,14 @@ export function OverviewTab({ id }: { id: string }) {
           {fld('procedure', 'Procedure')}
           {fld('weighting', 'Quality / price split, e.g. 60/40')}
           {fld('contract_length', 'Contract length')}
+        </div>
+        <div className="mt">
+          <label>Department</label>
+          <DepartmentPicker value={t.departments} onChange={(v) => save({ departments: v }, 200)} />
+          <div className="note">
+            AI uses this department&apos;s library items, and those of the whole company, in the answers.
+            {guess.length > 0 && <> <button className="linkbtn" onClick={() => save({ departments: guess }, 200)}>Use the suggestion: {guess.map(departmentLabel).join(', ')}</button></>}
+          </div>
         </div>
         <div className="mt">
           <label htmlFor="f-notes">Notes, clarifications and key facts</label>

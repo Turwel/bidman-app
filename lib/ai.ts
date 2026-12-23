@@ -1,3 +1,4 @@
+import { departmentFacts, DEPARTMENTS } from './departments';
 import Anthropic from '@anthropic-ai/sdk';
 import { CRITERIA } from './constants';
 import { bidScore } from './metrics';
@@ -98,7 +99,7 @@ export const tenderContext = (t: Tender, clientName = '') =>
   `Tender: ${t.title}
 Buyer: ${t.buyer}
 Bidding company (our client): ${clientName || 'not stated'}
-Value: ${t.value || 'n/a'}
+${t.departments?.length ? `Department of the bidding company doing the work: ${departmentFacts(t.departments)}\n` : ''}Value: ${t.value || 'n/a'}
 Quality/price: ${t.weighting || 'n/a'}
 Contract length: ${t.contract_length || 'n/a'}
 Clarification deadline: ${t.clarify_by || 'not recorded'}
@@ -280,6 +281,7 @@ For each item:
 - "title": short and specific, such as "ISO 9001 certificate" or "Case study: Leeds parks contract 2023"
 - "type": one of "answer" (a reusable narrative answer), "case study" (one named contract or project), "policy", "CV" (one person), "stat" (figures such as turnover, staff numbers, KPIs), "certificate" (accreditation, insurance or registration with any number, issuer and expiry date)
 - "tags": 3 to 6 comma separated topic words a bid writer would search for
+- "departments": which of the company's departments the item is about: ${DEPARTMENTS.map((d) => `"${d.id}" (${d.services}; ${d.where})`).join(', ')}. Use [] when it is true for the whole company, such as insurance, accreditations, policies, staff numbers and company history, or when the document does not make it clear.
 - "expires_on": for a certificate, accreditation, insurance or registration, its expiry or renewal date as YYYY-MM-DD when the document states it, otherwise null. Never guess it.
 - "body": the document's own content for that topic, kept faithful. Tidy formatting and remove repetition, but keep every fact, figure, name and date exactly as written. Never add, guess or improve facts. Under 600 words.
 - "issues": what a bid writer must check before reusing the item, as up to 3 short points (under 20 words each). Raise a point only when it applies:
@@ -290,7 +292,7 @@ For each item:
   Use [] when the item is ready to reuse as it is. Never invent problems.
 Skip contents pages, cover pages, headers, footers and anything with no reusable content. At most 30 items.
 ${existing.length ? `The library already has items with these titles. Skip content that only repeats them:\n${existing.slice(0, 150).join('\n')}\n` : ''}${STYLE}
-Return JSON: {"items":[{"title":"","type":"","tags":"","expires_on":null,"body":"","issues":[]}]}
+Return JSON: {"items":[{"title":"","type":"","tags":"","departments":[],"expires_on":null,"body":"","issues":[]}]}
 
 ${text.slice(0, 60000)}`,
 

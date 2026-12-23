@@ -1,6 +1,7 @@
 'use client';
 import { BIDDER } from './bidder';
 import { STAGE_NAME } from './constants';
+import { departmentNames } from './departments';
 import { deadlineRows, timeLeft, urgency } from './deadlines';
 import { download } from './download';
 import type { Tender } from './types';
@@ -79,7 +80,7 @@ export async function exportDeadlinesDocx(tenders: Tender[]) {
     return new TableRow({
       cantSplit: true,
       children: [
-        cell(0, [para(text(t.title, { bold: true })), para(text([t.buyer || 'Buyer not set', STAGE_NAME[t.stage]].filter(Boolean).join(' · '), { color: GREY, size: 17 }))]),
+        cell(0, [para(text(t.title, { bold: true })), para(text([t.buyer || 'Buyer not set', departmentNames(t.departments), STAGE_NAME[t.stage]].filter(Boolean).join(' · '), { color: GREY, size: 17 }))]),
         cell(1, [para(text(fmtDate(t.deadline) + (t.deadline_time ? ', ' + t.deadline_time : ''), { bold: true })), para(text(timeLeft(d), { bold: true, color: COLOUR[u] }))]),
         cell(2, [bar(used, COLOUR[u]), new Paragraph({ spacing: { before: 50 }, children: [text(`${Math.round(used)}% used since ${fmtDate(new Date(start))}`, { color: GREY, size: 16 })] })]),
         cell(3, [para(text(answersLine(t), { size: 18 })), para(text(tasksLine(t), { size: 18 }))]),

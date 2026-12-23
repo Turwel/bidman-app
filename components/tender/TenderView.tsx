@@ -6,6 +6,7 @@ import type { Stage } from '@/lib/types';
 import { daysTo, fmtDate, isLive } from '@/lib/utils';
 import { useTender } from './useTender';
 import { Icon } from '../Icon';
+import { departmentLabel } from '@/lib/departments';
 import { exportAnswersDocx } from '@/lib/exportDocx';
 import { OverviewTab } from './OverviewTab';
 import { DecideTab } from './DecideTab';
@@ -60,6 +61,9 @@ export function TenderView({ id }: { id: string }) {
           <div className="note">{pkg ? 'Subcontract package · ' : ''}{t.buyer}{pkg && t.package?.end_client ? ' for ' + t.package.end_client : ''}{client ? ' · for ' + client : ''}</div>
           <h1>{t.title}</h1>
         </div>
+        {t.departments?.length
+          ? t.departments.map((x) => <span key={x} className="pill">{departmentLabel(x)}</span>)
+          : <Link className="pill w" href={`/tenders/${id}?tab=overview`} title="Set it on the Overview tab so AI uses the right library items">Department not set</Link>}
         {t.deadline && (
           <span className={`pill ${live && d != null && d <= 7 ? 'x' : ''}`}>
             {live && d != null ? (d < 0 ? 'Overdue · ' : `${d} days left · `) : 'Deadline '}{fmtDate(t.deadline)}{t.deadline_time ? ', ' + t.deadline_time : ''}

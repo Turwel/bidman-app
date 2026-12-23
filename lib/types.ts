@@ -202,6 +202,8 @@ export interface Tender {
   commercial?: Commercial;
   takeoff?: Takeoff;
   client_id: string | null;
+  /** Which of the company's departments the work is for (lib/departments.ts). Decides the library items AI uses. */
+  departments?: string[];
   title: string;
   buyer: string;
   value: number;
@@ -260,6 +262,8 @@ export interface LibraryItem {
   title: string;
   type: LibraryType;
   tags: string;
+  /** The departments it is about. Empty: true for the whole company. */
+  departments?: string[];
   body: string;
   /** Name of the document the item was split from, if any. */
   source?: string;

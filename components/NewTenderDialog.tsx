@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkspace } from './Workspace';
 import { postJSON } from '@/lib/aiClient';
+import { suggestDepartments, type Department } from '@/lib/departments';
+import { DepartmentPicker } from './Departments';
 import type { PackageInfo, Tender } from '@/lib/types';
 import { Icon } from './Icon';
 
@@ -22,6 +24,7 @@ export function NewTenderDialog({ onClose, initial, heading = 'New tender', intr
   const [v, setV] = useState<Partial<Tender>>(initial || {});
   // The form fields are uncontrolled; a new key redraws them with the values read from the portal page.
   const [formKey, setFormKey] = useState(0);
+  const [depts, setDepts] = useState<Department[]>([]);
   const [page, setPage] = useState('');
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState<ReadPackage | null>(null);
@@ -74,6 +77,7 @@ export function NewTenderDialog({ onClose, initial, heading = 'New tender', intr
       title: f.title || 'Untitled tender',
       buyer: f.buyer,
       client_id: f.client_id || null,
+      departments: depts.length ? depts : suggestDepartments(f.title, f.buyer),
       deadline: f.deadline || null,
       deadline_time: f.deadline_time || '',
       value: Number(f.value) || 0,
@@ -134,6 +138,7 @@ export function NewTenderDialog({ onClose, initial, heading = 'New tender', intr
           {!pkg && <div><label>Procedure</label><input name="procedure" placeholder="Open, competitive flexible…" defaultValue={v.procedure || ''} /></div>}
           {!pkg && <div><label>Quality / price</label><input name="weighting" placeholder="60/40" /></div>}
         </div>
+        <div className="mt"><label>Department</label><DepartmentPicker value={depts} onChange={setDepts} /><div className="note">Leave empty and it is suggested from the title and buyer. You can change it later.</div></div>
         <div className="mt"><label>Notes</label><textarea name="notes" rows={v.notes ? 8 : 3} defaultValue={v.notes || ''} key={'n' + formKey} /></div>
         <div className="row mt">
           <button className="btn" type="submit">{pkg ? 'Create package' : 'Create tender'}</button>

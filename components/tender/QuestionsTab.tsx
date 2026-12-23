@@ -5,6 +5,7 @@ import { postJSON, postStream } from '@/lib/aiClient';
 import { questionsPct } from '@/lib/metrics';
 import type { Question } from '@/lib/types';
 import { fromTender, isApproved } from '@/lib/upkeep';
+import { departmentNames, fitsDepartments } from '@/lib/departments';
 import { fillCompany } from '@/lib/bidder';
 import { MARKER, PLACEHOLDER, rid, stripMarkers, words } from '@/lib/utils';
 import { useTender } from './useTender';
@@ -54,7 +55,9 @@ export function QuestionsTab({ id }: { id: string }) {
   const q = t.questions || [];
   const si = Math.max(0, Math.min(sel, q.length - 1));
   const cur = q[si];
-  const lib = Object.values(ws.library).filter(isApproved);
+  // This department's items and the whole company's first; another department's can still be ticked by hand.
+  const fits = (x: { departments?: string[] }) => fitsDepartments(x.departments, t?.departments);
+  const lib = Object.values(ws.library).filter(isApproved).sort((a, b) => Number(fits(b)) - Number(fits(a)));
 
   const pick = (i: number) => { setSel(i); setConfirmOverwrite(false); setConfirmDel(false); setProposal(null); setSelRange([0, 0]); };
 
@@ -97,7 +100,7 @@ export function QuestionsTab({ id }: { id: string }) {
   /** The evidence chosen for a question, or the library items AI rates 60 or more when none is chosen. */
   async function evidenceFor(x: Question): Promise<string[]> {
     if (x.evidence?.length || !lib.length) return x.evidence || [];
-    const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: x }).catch(() => ({ matches: [] as Match[] }));
+    const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: x, departments: t?.departments }).catch(() => ({ matches: [] as Match[] }));
     return r.matches.filter((m) => m.score >= 60 && ws.library[m.id]).map((m) => m.id);
   }
 
@@ -198,7 +201,7 @@ export function QuestionsTab({ id }: { id: string }) {
 
   async function toLibrary() {
     if (!cur?.answer) return ws.toast('Write an answer first');
-    await ws.saveLibrary({ title: cur.title || 'Answer', type: 'answer', tags: [t!.buyer, cur.themes].filter(Boolean).join(', '), body: stripMarkers(cur.answer), status: 'draft', review_note: fromTender(t!.buyer) });
+    await ws.saveLibrary({ title: cur.title || 'Answer', type: 'answer', departments: t!.departments || [], tags: [t!.buyer, cur.themes].filter(Boolean).join(', '), body: stripMarkers(cur.answer), status: 'draft', review_note: fromTender(t!.buyer) });
     ws.toast('Saved to the library as a draft to check');
   }
 
@@ -206,7 +209,7 @@ export function QuestionsTab({ id }: { id: string }) {
     if (!cur) return;
     setMatching(true);
     try {
-      const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: cur });
+      const r = await postJSON<{ matches: Match[] }>('/api/ai/match-library', { question: cur, departments: t?.departments });
       setMatches((m) => ({ ...m, [cur.id]: r.matches }));
       if (!r.matches.length) ws.toast('No strong matches in the library');
     } catch (e) {
@@ -442,7 +445,7 @@ export function QuestionsTab({ id }: { id: string }) {
               <div className="chips">
                 {lib.map((x) => {
                   const on = evidence.includes(x.id);
-                  return <button key={x.id} className={`chipb ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleEvidence(x.id)}>{on && <Icon name="check" size={13} />}{x.title}</button>;
+                  return <button key={x.id} className={`chipb ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleEvidence(x.id)}>{on && <Icon name="check" size={13} />}{x.title}{!fits(x) && <span className="note"> ({departmentNames(x.departments)})</span>}</button>;
                 })}
               </div>
             </details>

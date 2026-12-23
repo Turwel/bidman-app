@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from './Workspace';
 import { postJSON } from '@/lib/aiClient';
+import { DepartmentPicker } from './Departments';
+import { departmentNames } from '@/lib/departments';
 import { LIBRARY_TYPES } from '@/lib/constants';
 import type { LibraryType } from '@/lib/types';
 import { deleteLibraryFile, fileLink, fmtSize, listLibraryFiles, similar, uploadLibraryFiles, type LibraryFile } from '@/lib/tenderFiles';
@@ -11,7 +13,7 @@ import { Icon } from './Icon';
 import { UploadButton } from './UploadButton';
 
 /** `issues` are what the AI check found to look at before reuse; `dupe` names the item it repeats. */
-type Proposed = { title: string; type: LibraryType; tags: string; body: string; expires_on: string | null; issues: string[]; source: string; pick: boolean; dupe: string; open: boolean };
+type Proposed = { title: string; type: LibraryType; tags: string; departments?: string[]; body: string; expires_on: string | null; issues: string[]; source: string; pick: boolean; dupe: string; open: boolean };
 
 /** Upload company documents, let AI split them into library items, then review and add the ones you want. */
 export function LibraryImport() {
@@ -76,7 +78,7 @@ export function LibraryImport() {
       // Anything the check flagged, or that repeats an item, goes in as a draft with the reasons attached.
       const notes = [...x.issues, ...(x.dupe ? [`Similar to "${x.dupe}" already in the library: keep the better one and archive the other.`] : [])];
       if (notes.length) drafts++;
-      await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, body: x.body, source: x.source, ...(x.expires_on ? { expires_on: x.expires_on } : {}), status: notes.length ? 'draft' : 'approved', review_note: notes.join(' ') });
+      await saveLibrary({ title: x.title || 'Untitled', type: x.type, tags: x.tags, departments: x.departments || [], body: x.body, source: x.source, ...(x.expires_on ? { expires_on: x.expires_on } : {}), status: notes.length ? 'draft' : 'approved', review_note: notes.join(' ') });
     }
     setItems(items.filter((x) => !x.pick));
     setSaving(false);
@@ -128,7 +130,7 @@ export function LibraryImport() {
                 <div className="row pmeta">
                   {x.dupe && <span className="pill w" title={x.dupe}>Similar to an item already in the library</span>}
                   {x.issues.length > 0 && <span className="pill w">{x.issues.length} to check</span>}
-                  <span className="note">{words(x.body)} words · from {x.source}{x.expires_on ? ` · expires ${fmtDate(x.expires_on)}` : ''}</span>
+                  <span className="note">{words(x.body)} words · {departmentNames(x.departments) || 'Whole company'} · from {x.source}{x.expires_on ? ` · expires ${fmtDate(x.expires_on)}` : ''}</span>
                   <button className="linkbtn right" onClick={() => upd(i, { open: !x.open })}>{x.open ? 'Hide text' : 'Check and edit text'}</button>
                 </div>
                 {x.issues.length > 0 && <div className="reviewnote"><strong>Check before reuse:</strong> {x.issues.join(' ')} <span className="note">Added as a draft until you approve it.</span></div>}
@@ -138,6 +140,7 @@ export function LibraryImport() {
                       <label>Tags<input value={x.tags} onChange={(e) => upd(i, { tags: e.target.value })} /></label>
                       <label>Expiry date (certificates and insurance)<input type="date" value={x.expires_on || ''} onChange={(e) => upd(i, { expires_on: e.target.value || null })} /></label>
                     </div>
+                    <div className="mb"><label>Department (none for the whole company)</label><DepartmentPicker value={x.departments} onChange={(v) => upd(i, { departments: v })} /></div>
                     <textarea rows={8} value={x.body} onChange={(e) => upd(i, { body: e.target.value })} aria-label="Text" />
                   </>
                 ) : (

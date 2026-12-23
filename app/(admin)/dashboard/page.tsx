@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useWorkspace } from '@/components/Workspace';
 import { NewTenderDialog } from '@/components/NewTenderDialog';
 import { Icon, Ring } from '@/components/Icon';
+import { departmentLabel, departmentNames, DEPARTMENTS } from '@/lib/departments';
 import { BOARD_COLUMNS, STAGE_NAME } from '@/lib/constants';
 import { bidScore, questionsPct } from '@/lib/metrics';
 import type { Tender } from '@/lib/types';
@@ -30,6 +31,7 @@ function TenderCard({ t, client }: { t: Tender; client: string }) {
         {live && d != null && <b className={urgent ? 'risk' : ''}>{d < 0 ? 'Overdue' : `${d}d`}</b>}
       </span>
       <span className="n">{t.title}</span>
+      {!!t.departments?.length && <span className="note">{departmentNames(t.departments)}</span>}
       {client && <span className="note">for {client}</span>}
       {live && q.length > 0 && (
         <>
@@ -65,6 +67,7 @@ export default function Dashboard() {
   const { tenders, loaded, clientName, library } = useWorkspace();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [dept, setDept] = useState('');
   const all = Object.values(tenders);
   const live = all.filter((t) => isLive(t.stage));
   const soon = live
@@ -81,7 +84,8 @@ export default function Dashboard() {
   const flags = live.reduce((s, t) => s + flagged(t), 0);
   const withGaps = live.filter((t) => openItems(t) > 0).length;
   const q = query.trim().toLowerCase();
-  const match = (t: Tender) => !q || [t.title, t.buyer, clientName(t.client_id)].some((s) => (s || '').toLowerCase().includes(q));
+  const inDept = (t: Tender) => !dept || (dept === 'none' ? !t.departments?.length : !!t.departments?.includes(dept));
+  const match = (t: Tender) => inDept(t) && (!q || [t.title, t.buyer, clientName(t.client_id)].some((s) => (s || '').toLowerCase().includes(q)));
   const inCol = (c: string, t: Tender) => (c === 'closed' ? ['won', 'lost', 'nobid'].includes(t.stage) : t.stage === c);
 
   if (!loaded) return <div className="empty">Loading your workspace…</div>;
@@ -98,6 +102,11 @@ export default function Dashboard() {
           <span className="sr">Search tenders</span>
           <input type="search" placeholder="Search tenders, buyers or clients" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
+        <select value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: 'auto' }} aria-label="Department">
+          <option value="">All departments</option>
+          {DEPARTMENTS.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d.id)}</option>)}
+          <option value="none">Department not set</option>
+        </select>
         <button className="btn right" onClick={() => setOpen(true)}><Icon name="plus" size={16} />New tender</button>
       </div>
 
