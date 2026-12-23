@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { deadlineRows, timeLeft, urgency } from '@/lib/deadlines';
+import { departmentLabel, DEPARTMENTS } from '@/lib/departments';
 import { exportDeadlinesDocx } from '@/lib/exportDeadlines';
 import { questionsPct, tasksPct } from '@/lib/metrics';
 import type { Tender } from '@/lib/types';
@@ -50,11 +51,18 @@ export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; cl
       </div>
       {picking && (
         <div className="dl-pick">
-          <b>Tenders in the report</b>
+          <div className="row">
+            <b>Tenders in the report</b>
+            <span className="note">For one department head:</span>
+            {DEPARTMENTS.filter((d) => tenders.some((t) => t.deadline && t.departments?.includes(d.id))).map((d) => (
+              <button key={d.id} type="button" className="linkbtn" onClick={() => setPicked(Object.fromEntries(tenders.map((t) => [t.id, !!t.deadline && !!t.departments?.includes(d.id)])))}>{d.lead}</button>
+            ))}
+            <button type="button" className="linkbtn" onClick={() => setPicked({})}>All</button>
+          </div>
           {[...rows.map((r) => r.t), ...undated].map((t) => (
             <label key={t.id}>
               <input type="checkbox" checked={isIn(t)} onChange={(e) => setPicked({ ...picked, [t.id]: e.target.checked })} />
-              <span>{t.title}<span className="note"> · {t.deadline ? fmtDate(t.deadline) : 'no deadline yet'}</span></span>
+              <span>{t.title}<span className="note"> · {t.deadline ? fmtDate(t.deadline) : 'no deadline yet'}{t.departments?.length ? ' · ' + t.departments.map(departmentLabel).join(', ') : ''}</span></span>
             </label>
           ))}
           <div className="row">
@@ -77,6 +85,11 @@ export function DeadlineTracker({ tenders, clientName }: { tenders: Tender[]; cl
                 <Link className="dl-name" href={`/tenders/${t.id}`}>
                   <strong title={t.title}>{t.title}</strong>
                   <span className="note">{who || 'Buyer not set'}</span>
+                  <span className="tags">
+                    {t.departments?.length
+                      ? t.departments.map((x) => <span key={x} className="tag ok">{departmentLabel(x)}</span>)
+                      : <span className="tag">Department not set</span>}
+                  </span>
                 </Link>
                 <div className="dl-track">
                   <div

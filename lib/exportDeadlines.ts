@@ -1,7 +1,7 @@
 'use client';
 import { BIDDER } from './bidder';
 import { STAGE_NAME } from './constants';
-import { departmentNames } from './departments';
+import { DEPARTMENTS } from './departments';
 import { deadlineRows, timeLeft, urgency } from './deadlines';
 import { download } from './download';
 import type { Tender } from './types';
@@ -13,10 +13,10 @@ const GREY = '5E6675';
 /** Answers written and checked, in counts: a percentage of checked answers alone would hide drafted work. */
 const answersLine = (t: Tender) => {
   const q = t.questions || [];
-  if (!q.length) return 'No questions listed yet';
+  if (!q.length) return 'No questions yet';
   const written = q.filter((x) => x.answer?.trim()).length;
   const ready = q.filter((x) => x.status === 'review' || x.status === 'final').length;
-  return `${written} of ${q.length} answers written, ${ready} ready`;
+  return `${written} of ${q.length} written, ${ready} ready`;
 };
 const tasksLine = (t: Tender) => {
   const k = t.tasks || [];
@@ -43,9 +43,9 @@ export async function exportDeadlinesDocx(tenders: Tender[]) {
   const noBorders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
 
   // Column widths in twentieths of a point; they add up to the text width of a landscape A4 page.
-  const W = [4600, 2300, 3300, 2900, 1498];
+  const W = [3900, 2050, 2150, 2600, 2600, 1298];
   const FULL = W.reduce((a, b) => a + b, 0);
-  const BAR = W[2] - 240;
+  const BAR = W[3] - 240;
   const cell = (i: number, children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[], fill?: string) =>
     new TableCell({
       width: { size: W[i], type: 'dxa' },
@@ -71,20 +71,29 @@ export async function exportDeadlinesDocx(tenders: Tender[]) {
     });
   };
 
+  /** The head's name first, so each of them finds their own tenders at a glance. */
+  const departments = (t: Tender) => {
+    const own = DEPARTMENTS.filter((x) => t.departments?.includes(x.id));
+    return own.length
+      ? own.flatMap((x) => [para(text(x.lead, { bold: true })), para(text(x.name, { color: GREY, size: 17 }))])
+      : [para(text('Not set', { color: GREY, size: 18 }))];
+  };
+
   const head = new TableRow({
     tableHeader: true,
-    children: ['Tender', 'Deadline', 'Time used', 'Progress', 'Value'].map((h, i) => cell(i, [para(text(h, { bold: true, color: 'FFFFFF' }))], '1B2A41')),
+    children: ['Tender', 'Department', 'Deadline', 'Time used', 'Answers and tasks', 'Value'].map((h, i) => cell(i, [para(text(h, { bold: true, color: 'FFFFFF' }))], '1B2A41')),
   });
   const body = rows.map(({ t, d, used, start }) => {
     const u = urgency(d);
     return new TableRow({
       cantSplit: true,
       children: [
-        cell(0, [para(text(t.title, { bold: true })), para(text([t.buyer || 'Buyer not set', departmentNames(t.departments), STAGE_NAME[t.stage]].filter(Boolean).join(' · '), { color: GREY, size: 17 }))]),
-        cell(1, [para(text(fmtDate(t.deadline) + (t.deadline_time ? ', ' + t.deadline_time : ''), { bold: true })), para(text(timeLeft(d), { bold: true, color: COLOUR[u] }))]),
-        cell(2, [bar(used, COLOUR[u]), new Paragraph({ spacing: { before: 50 }, children: [text(`${Math.round(used)}% used since ${fmtDate(new Date(start))}`, { color: GREY, size: 16 })] })]),
-        cell(3, [para(text(answersLine(t), { size: 18 })), para(text(tasksLine(t), { size: 18 }))]),
-        cell(4, [para(text(Number(t.value) > 0 ? money(Number(t.value)) : 'Not stated', { size: 18 }))]),
+        cell(0, [para(text(t.title, { bold: true })), para(text([t.buyer || 'Buyer not set', STAGE_NAME[t.stage]].filter(Boolean).join(' · '), { color: GREY, size: 17 }))]),
+        cell(1, departments(t)),
+        cell(2, [para(text(fmtDate(t.deadline) + (t.deadline_time ? ', ' + t.deadline_time : ''), { bold: true })), para(text(timeLeft(d), { bold: true, color: COLOUR[u] }))]),
+        cell(3, [bar(used, COLOUR[u]), new Paragraph({ spacing: { before: 50 }, children: [text(`${Math.round(used)}% used since ${fmtDate(new Date(start))}`, { color: GREY, size: 16 })] })]),
+        cell(4, [para(text(answersLine(t), { size: 18 })), para(text(tasksLine(t), { size: 18 }))]),
+        cell(5, [para(text(Number(t.value) > 0 ? money(Number(t.value)) : 'Not stated', { size: 18 }))]),
       ],
     });
   });
